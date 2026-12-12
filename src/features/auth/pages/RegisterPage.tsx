@@ -1,5 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useAuth } from '../useAuth';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { PasswordField } from '../../../shared/ui/PasswordField';
@@ -13,6 +14,8 @@ import {
   validatePlate,
 } from '../../queue/lib/errors';
 import { registerDriver } from '../api/authApi';
+import { fetchMyAccess } from '../api/accessApi';
+import { destinationAfterLogin } from '../access';
 import { CaptchaField } from '../components/CaptchaField';
 import { captchaConfig } from '../captcha';
 
@@ -22,6 +25,7 @@ function captchaRequired(): boolean {
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const { ready, isRegistered, access, accessReady } = useAuth();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [plate, setPlate] = useState('');
@@ -31,6 +35,18 @@ export function RegisterPage() {
   const [pending, setPending] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | undefined>();
   const onToken = useCallback((token: string | undefined) => setCaptchaToken(token), []);
+
+  if (!ready || (isRegistered && !accessReady)) {
+    return (
+      <main className="app-shell">
+        <p className="loading-state">იტვირთება...</p>
+      </main>
+    );
+  }
+
+  if (isRegistered && access) {
+    return <Navigate to={destinationAfterLogin(access)} replace />;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,7 +75,8 @@ export function RegisterPage() {
         password,
         captchaToken,
       });
-      navigate('/', { replace: true });
+      const access = await fetchMyAccess();
+      navigate(destinationAfterLogin(access), { replace: true });
     } catch (caught) {
       setError(messageFromError(caught));
     } finally {

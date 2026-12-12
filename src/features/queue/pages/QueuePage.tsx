@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { AppNav } from '../../../shared/ui/AppNav';
 import { useAuth } from '../../auth/useAuth';
 import { Button } from '../../../shared/ui/Button';
@@ -16,8 +16,7 @@ import { StatusCard } from '../components/StatusCard';
 
 export function QueuePage() {
   const nowMs = useNow();
-  const navigate = useNavigate();
-  const { isRegistered, ready } = useAuth();
+  const { isRegistered, access } = useAuth();
   const { snapshot, dataUpdatedAt, isLoading, error, connected, stale, writeSnapshot, refetch } =
     useQueueSnapshot();
   const actions = useQueueActions(writeSnapshot);
@@ -57,7 +56,8 @@ export function QueuePage() {
 
   const me = snapshot?.me;
   const isFirst = me?.status === 'waiting' && me.position === 1 && snapshot?.active === null;
-  const canJoin = !me;
+  const approved = access?.approvalStatus === 'approved';
+  const canJoin = !me && approved && access?.profileComplete === true;
 
   return (
     <main className="app-shell with-nav">
@@ -133,14 +133,11 @@ export function QueuePage() {
               </Button>
             ) : null}
 
-            {canJoin && ready && !isRegistered ? (
-              <Button
-                className="primary-action"
-                onClick={() => navigate('/login?next=/')}
-              >
-                <span>რიგში ჩადგომა</span>
-                <span aria-hidden="true">→</span>
-              </Button>
+            {isRegistered && approved && access && !access.profileComplete ? (
+              <p className="banner" role="status">
+                რიგში ჩასადგომად შეავსეთ სახელი, გვარი და ავტომობილის ნომერი.{' '}
+                <Link to="/profile">პროფილის შევსება</Link>
+              </p>
             ) : null}
 
             {canJoin && isRegistered ? (
@@ -174,7 +171,6 @@ export function QueuePage() {
 
       <footer className="app-footer">
         <p>დეტალური დატენვის ჩანაწერები ინახება 90 დღე. თვის ჯამური სტატისტიკა ინახება უფრო დიდხანს.</p>
-        <Link to="/admin">ადმინისტრირება</Link>
       </footer>
     </main>
   );

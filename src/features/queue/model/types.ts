@@ -58,10 +58,32 @@ export type AdminAuditEntry = {
   details: unknown;
 };
 
+export type AdminOverview = {
+  totalRegisteredDrivers: number;
+  pendingApprovals: number;
+  approvedDrivers: number;
+  suspendedDrivers: number;
+  chargerState: string;
+  waitingCount: number;
+  completedSessions: number;
+  totalDurationSeconds: number;
+};
+
+export type AdminHistoryRow = {
+  id: string;
+  displayName: string;
+  chargingStartedAt: string;
+  chargingEndedAt: string;
+  durationSeconds: number;
+  endedReason: string | null;
+};
+
 export type AdminDashboard = {
   waiting: AdminWaitingEntry[];
   active: AdminActiveSession | null;
   audit: AdminAuditEntry[];
+  history: AdminHistoryRow[];
+  overview: AdminOverview;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -188,7 +210,7 @@ function parseAudit(value: unknown): AdminAuditEntry | null {
     action,
     targetDisplayName: asString(value.targetDisplayName),
     createdAt,
-    details: value.details,
+    details: value.reason ?? value.details,
   };
 }
 
@@ -205,9 +227,39 @@ export function parseAdminDashboard(value: unknown): AdminDashboard {
   if (value.active && active === null) {
     throw new Error('SNAPSHOT_INVALID');
   }
+  const overviewSource = isRecord(value.overview) ? value.overview : {};
+  const historySource = Array.isArray(value.history) ? value.history : [];
   return {
     waiting: waiting.filter((item): item is AdminWaitingEntry => item !== null),
     active,
     audit: audit.filter((item): item is AdminAuditEntry => item !== null),
+    history: historySource.flatMap((item) => {
+      if (!isRecord(item)) return [];
+      const id = asString(item.id);
+      const displayName = asString(item.displayName);
+      const chargingStartedAt = asString(item.chargingStartedAt);
+      const chargingEndedAt = asString(item.chargingEndedAt);
+      if (!id || !displayName || !chargingStartedAt || !chargingEndedAt) return [];
+      return [
+        {
+          id,
+          displayName,
+          chargingStartedAt,
+          chargingEndedAt,
+          durationSeconds: asNumber(item.durationSeconds) ?? 0,
+          endedReason: asString(item.endedReason),
+        },
+      ];
+    }),
+    overview: {
+      totalRegisteredDrivers: asNumber(overviewSource.totalRegisteredDrivers) ?? 0,
+      pendingApprovals: asNumber(overviewSource.pendingApprovals) ?? 0,
+      approvedDrivers: asNumber(overviewSource.approvedDrivers) ?? 0,
+      suspendedDrivers: asNumber(overviewSource.suspendedDrivers) ?? 0,
+      chargerState: asString(overviewSource.chargerState) ?? 'free',
+      waitingCount: asNumber(overviewSource.waitingCount) ?? 0,
+      completedSessions: asNumber(overviewSource.completedSessions) ?? 0,
+      totalDurationSeconds: asNumber(overviewSource.totalDurationSeconds) ?? 0,
+    },
   };
 }

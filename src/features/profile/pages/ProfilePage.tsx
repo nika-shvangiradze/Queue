@@ -165,8 +165,13 @@ export function ProfilePage() {
             {profile.data.firstName} {profile.data.lastName}
           </p>
           <p>{profile.data.email}</p>
-          <p>ავტომობილი: {profile.data.vehiclePlate}</p>
+          <p>ავტომობილი: {profile.data.vehiclePlate || 'არ არის მითითებული'}</p>
           <p>ელფოსტა გამოიყენება მხოლოდ შესვლისთვის.</p>
+          {!profile.data.profileComplete ? (
+            <p className="banner" role="status">
+              შეავსეთ სახელი, გვარი და ავტომობილის ნომერი, სანამ რიგში ჩადგებით.
+            </p>
+          ) : null}
         </section>
       ) : null}
 
@@ -262,9 +267,11 @@ export function ProfilePage() {
         <Button variant="secondary" onClick={() => void leave(true)}>
           გასვლა ყველა მოწყობილობიდან
         </Button>
-        <Button variant="danger" onClick={() => void removeAccount()}>
-          ანგარიშის წაშლის მოთხოვნა
-        </Button>
+        {profile.data?.isAdmin ? null : (
+          <Button variant="danger" onClick={() => void removeAccount()}>
+            ანგარიშის წაშლის მოთხოვნა
+          </Button>
+        )}
       </div>
     </main>
   );

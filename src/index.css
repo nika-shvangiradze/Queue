@@ -470,6 +470,75 @@ a {
   color: #5c655e;
 }
 
+.admin-tabs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.admin-tabs button {
+  min-height: 48px;
+  border: 1px solid #e5dfd2;
+  border-radius: 14px;
+  background: #f8f5ee;
+  color: #142018;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-tabs button.active {
+  background: #c8f25a;
+  border-color: #b6dc4a;
+}
+
+.admin-user {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #f8f5ee;
+  border: 1px solid #e5dfd2;
+}
+
+.admin-user p {
+  margin: 4px 0 0;
+  color: #5c655e;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #1d4a32;
+  color: #f7f6f1;
+  font-size: 0.8rem;
+}
+
+.app-nav.has-admin {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+@media (min-width: 700px) {
+  .admin-tabs {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .app-nav.has-admin {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
 .captcha-box {
   min-height: 44px;
 }
@@ -658,6 +727,15 @@ a {
 
 .compact-status p {
   margin: 6px 0;
+}
+
+.status-card .privacy-note,
+.status-card .session-note {
+  color: #d7e4d4;
+}
+
+.status-card .driver-name {
+  color: #f7f6f1;
 }
 
 @media (min-width: 900px) {

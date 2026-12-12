@@ -58,6 +58,9 @@ export type DriverProfile = {
   emailConfirmed: boolean;
   vehiclePlate: string;
   deletionRequestedAt: string | null;
+  approvalStatus: string;
+  profileComplete: boolean;
+  isAdmin: boolean;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -152,6 +155,9 @@ export function parseProfile(value: unknown): DriverProfile {
     emailConfirmed: value.emailConfirmed === true,
     vehiclePlate: asString(value.vehiclePlate) ?? '',
     deletionRequestedAt: asString(value.deletionRequestedAt),
+    approvalStatus: asString(value.approvalStatus) ?? 'pending',
+    profileComplete: value.profileComplete === true,
+    isAdmin: value.isAdmin === true,
   };
 }
 

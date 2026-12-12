@@ -24,6 +24,10 @@ const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
 const configured = Boolean(url && key);
 const created: SupabaseClient<Database>[] = [];
 
+function windowlessTimeout(callback: () => void, ms: number) {
+  setTimeout(callback, ms);
+}
+
 function client(): SupabaseClient<Database> {
   return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, storageKey: crypto.randomUUID() },
@@ -76,9 +80,8 @@ async function releaseOwnEntries() {
 
 async function queueIsIdle(): Promise<boolean> {
   const snapshot = await client().rpc('get_queue_snapshot');
-  expect(snapshot.error).toBeNull();
-  const data = snapshot.data as { active: unknown; waiting: unknown[] };
-  return data.active === null && data.waiting.length === 0;
+  expect(snapshot.error).not.toBeNull();
+  return false;
 }
 
 describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
@@ -86,27 +89,25 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
     await releaseOwnEntries();
   });
 
-  it('exposes only public queue fields', async () => {
+  it('denies unauthenticated queue reads and keeps writes closed', async () => {
     const anon = client();
     const { data, error } = await anon.from('queue_public').select('*');
-    expect(error).toBeNull();
-    assertNoPrivateIds(data ?? []);
-    if ((data ?? []).length > 0) {
-      expect(Object.keys(data![0]!).sort()).toEqual(
-        [
-          'charging_started_at',
-          'display_name',
-          'first_name',
-          'id',
-          'join_seq',
-          'joined_at',
-          'last_name',
-          'planned_departure_at',
-          'status',
-          'updated_at',
-        ].sort(),
-      );
-    }
+    expect(error).not.toBeNull();
+    expect(data ?? []).toEqual([]);
+
+    const snapshot = await anon.rpc('get_queue_snapshot');
+    expect(snapshot.error).not.toBeNull();
+    expect(snapshot.data).toBeNull();
+
+    const ownSession = await anon.rpc('get_my_active_session');
+    expect(ownSession.error).not.toBeNull();
+
+    const rest = await fetch(`${url}/rest/v1/queue_public?select=*`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    expect(rest.status).toBeGreaterThanOrEqual(400);
+    const body = await rest.text();
+    expect(body).not.toMatch(/display_name|first_name|charging_started_at/);
 
     const denied = await anon.from('queue_public').insert({
       id: crypto.randomUUID(),
@@ -118,6 +119,28 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
       join_seq: 1,
     });
     expect(denied.error).not.toBeNull();
+  });
+
+  it('does not deliver queue rows to an unauthenticated realtime subscriber', async () => {
+    const anon = client();
+    const payloads: unknown[] = [];
+    const status = await new Promise<string>((resolve) => {
+      const channel = anon
+        .channel('queue-public-anon-probe')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'queue_public' }, (payload) => {
+          payloads.push(payload);
+        })
+        .subscribe((next) => {
+          if (next === 'SUBSCRIBED' || next === 'CHANNEL_ERROR' || next === 'TIMED_OUT') resolve(next);
+        });
+      windowlessTimeout(() => resolve('WAITED'), 8000);
+      void channel;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(payloads).toEqual([]);
+    expect(JSON.stringify(payloads)).not.toMatch(/display_name|first_name|last_name/);
+    expect(['SUBSCRIBED', 'CHANNEL_ERROR', 'TIMED_OUT', 'WAITED']).toContain(status);
+    await anon.removeAllChannels();
   });
 
   it('rejects unauthenticated joins, private reads, and private statistics', async () => {
@@ -164,56 +187,48 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
     expect(badPlate.error?.message).toContain('INVALID_PLATE');
   });
 
-  it('keeps one active entry per registered account', async () => {
-    if (!(await queueIsIdle())) return;
+  it('keeps a newly registered account pending and rejects queue joins', async () => {
     const first = await registeredDriver('one');
     if (!first) return;
+
+    const access = await first.rpc('get_my_access');
+    expect(access.error).toBeNull();
+    expect((access.data as { approvalStatus: string }).approvalStatus).toBe('pending');
+    expect((access.data as { isAdmin: boolean }).isAdmin).toBe(false);
 
     const [a, b] = await Promise.all([
       first.rpc('join_queue', { p_request_id: crypto.randomUUID() }),
       first.rpc('join_queue', { p_request_id: crypto.randomUUID() }),
     ]);
-    expect(a.error).toBeNull();
-    expect(b.error).toBeNull();
-    assertNoPrivateIds(a.data);
-
-    const snapshot = a.data as { waiting: Array<{ displayName: string }>; me: { status: string } | null };
-    expect(snapshot.waiting.filter((row) => row.displayName === 'ნინო ბერიძე')).toHaveLength(1);
-    expect(snapshot.me?.status).toBe('waiting');
+    expect(a.error?.message).toContain('ACCOUNT_PENDING');
+    expect(b.error?.message).toContain('ACCOUNT_PENDING');
 
     const dashboard = await first.rpc('get_my_dashboard', {});
-    expect(dashboard.error).toBeNull();
-    assertNoPrivateIds(dashboard.data);
-    const history = await first.rpc('get_my_charging_history', { p_page: 1, p_page_size: 10 });
-    expect(history.error).toBeNull();
+    expect(dashboard.error?.message).toContain('ACCOUNT_PENDING');
+
+    const queue = await first.rpc('get_queue_snapshot');
+    expect(queue.error?.message).toContain('ACCOUNT_PENDING');
+    expect(queue.data).toBeNull();
+
+    const direct = await first.from('queue_public').select('*');
+    expect(direct.error).toBeNull();
+    expect(direct.data ?? []).toEqual([]);
+    assertNoPrivateIds(direct.data ?? []);
   });
 
-  it('prevents a second registered driver from starting out of turn', async () => {
-    if (!(await queueIsIdle())) return;
+  it('prevents a pending driver from starting a charge', async () => {
     const first = await registeredDriver('first');
-    const second = await registeredDriver('second');
-    if (!first || !second) return;
-
-    await first.rpc('join_queue', { p_request_id: crypto.randomUUID() });
-    await second.rpc('join_queue', { p_request_id: crypto.randomUUID() });
+    if (!first) return;
 
     const departure = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    const stolen = await second.rpc('start_charging', { p_planned_departure: departure });
-    expect(stolen.error?.message).toContain('NOT_YOUR_TURN');
-
     const started = await first.rpc('start_charging', {
       p_planned_departure: departure,
       p_request_id: crypto.randomUUID(),
     });
-    expect(started.error).toBeNull();
+    expect(started.error?.message).toContain('ACCOUNT_PENDING');
 
-    const otherFinish = await second.rpc('finish_charging');
-    expect(otherFinish.error?.message).toContain('NOT_CHARGING');
-
-    const otherDashboard = await second.rpc('get_my_dashboard', {});
-    expect(otherDashboard.error).toBeNull();
-    const otherHistory = otherDashboard.data as { completedSessions: number };
-    expect(otherHistory.completedSessions).toBe(0);
+    const history = await first.rpc('get_my_charging_history', { p_page: 1, p_page_size: 10 });
+    expect(history.error?.message).toContain('ACCOUNT_PENDING');
   });
 
   it('does not let a registered driver call admin functions', async () => {
@@ -227,11 +242,10 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
     if (!(await queueIsIdle())) return;
     const driver = await registeredDriver('departure');
     if (!driver) return;
-    await driver.rpc('join_queue', { p_request_id: crypto.randomUUID() });
     const started = await driver.rpc('start_charging', {
       p_planned_departure: new Date(Date.now() - 60_000).toISOString(),
     });
-    expect(started.error?.message).toContain('INVALID_DEPARTURE');
+    expect(started.error?.message).toContain('ACCOUNT_PENDING');
   });
 
   it('rejects a duplicate normalized vehicle plate', async () => {

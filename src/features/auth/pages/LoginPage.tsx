@@ -1,11 +1,13 @@
 import { useCallback, useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { PasswordField } from '../../../shared/ui/PasswordField';
 import { Header } from '../../queue/components/Header';
 import { messageFromError, validateEmail } from '../../queue/lib/errors';
 import { signInDriver } from '../api/authApi';
+import { fetchMyAccess } from '../api/accessApi';
+import { destinationAfterLogin } from '../access';
 import { useAuth } from '../useAuth';
 import { CaptchaField } from '../components/CaptchaField';
 import { captchaConfig } from '../captcha';
@@ -14,16 +16,9 @@ function captchaRequired(): boolean {
   return captchaConfig() !== null;
 }
 
-function safeNext(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return '/';
-  return value;
-}
-
 export function LoginPage() {
-  const { isRegistered, ready } = useAuth();
+  const { isRegistered, ready, access, accessReady } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const next = safeNext(new URLSearchParams(location.search).get('next'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
@@ -32,8 +27,16 @@ export function LoginPage() {
   const [captchaToken, setCaptchaToken] = useState<string | undefined>();
   const onToken = useCallback((token: string | undefined) => setCaptchaToken(token), []);
 
-  if (ready && isRegistered) {
-    return <Navigate to={next} replace />;
+  if (!ready || (isRegistered && !accessReady)) {
+    return (
+      <main className="app-shell">
+        <p className="loading-state">იტვირთება...</p>
+      </main>
+    );
+  }
+
+  if (isRegistered && access) {
+    return <Navigate to={destinationAfterLogin(access)} replace />;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -55,7 +58,8 @@ export function LoginPage() {
     setError(null);
     try {
       await signInDriver({ email, password, remember, captchaToken });
-      navigate(next, { replace: true });
+      const accessResult = await fetchMyAccess();
+      navigate(destinationAfterLogin(accessResult), { replace: true });
     } catch (caught) {
       setError(messageFromError(caught));
     } finally {
@@ -110,9 +114,6 @@ export function LoginPage() {
       <p className="privacy-note">დავიწყებული პაროლი ავტომატურად ვერ აღდგება. პაროლის შეცვლა შესაძლებელია მხოლოდ შესვლის შემდეგ.</p>
       <p className="auth-links">
         <Link to="/register">რეგისტრაცია</Link>
-      </p>
-      <p className="auth-links">
-        <Link to="/">რიგის ნახვა</Link>
       </p>
     </main>
   );

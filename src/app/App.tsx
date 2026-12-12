@@ -2,12 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AdminPage } from '../features/admin/pages/AdminPage';
 import { QueuePage } from '../features/queue/pages/QueuePage';
+import { LegacySessionPage } from '../features/queue/pages/LegacySessionPage';
 import { AuthProvider } from '../features/auth/AuthProvider';
-import { ProtectedRoute } from '../features/auth/ProtectedRoute';
+import { ProtectedRoute, RoleHome } from '../features/auth/ProtectedRoute';
 import { LoginPage } from '../features/auth/pages/LoginPage';
 import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { DashboardPage } from '../features/dashboard/pages/DashboardPage';
 import { ProfilePage } from '../features/profile/pages/ProfilePage';
+import { AccountStatusPage } from '../features/auth/pages/AccountStatusPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,14 +26,38 @@ export function App() {
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            <Route path="/" element={<QueuePage />} />
-            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/" element={<RoleHome />} />
+            <Route
+              path="/queue"
+              element={
+                <ProtectedRoute requireApproved>
+                  <QueuePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/legacy-session" element={<LegacySessionPage />} />
+            <Route
+              path="/account-status"
+              element={
+                <ProtectedRoute allowUnapproved>
+                  <AccountStatusPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requireApproved>
                   <DashboardPage />
                 </ProtectedRoute>
               }
@@ -39,11 +65,12 @@ export function App() {
             <Route
               path="/profile"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requireApproved>
                   <ProfilePage />
                 </ProtectedRoute>
               }
             />
+            <Route path="*" element={<RoleHome />} />
           </Routes>
         </AuthProvider>
       </BrowserRouter>

@@ -59,8 +59,14 @@ export type Database = {
       admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_purge_history: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_register_local: { Args: { p_user_id: string }; Returns: undefined };
-      admin_remove_waiting: { Args: { p_entry_id: string }; Returns: Json };
-      admin_terminate_charging: { Args: { p_entry_id: string }; Returns: Json };
+      admin_list_users: { Args: { p_search?: string; p_status?: string }; Returns: Json };
+      admin_remove_waiting: { Args: { p_entry_id: string; p_reason: string }; Returns: Json };
+      admin_set_account_status: {
+        Args: { p_reason?: string; p_status: string; p_user_id: string };
+        Returns: Json;
+      };
+      admin_terminate_charging: { Args: { p_entry_id: string; p_reason: string }; Returns: Json };
+      admin_user_history: { Args: { p_user_id: string }; Returns: Json };
       finish_charging: { Args: { p_request_id?: string }; Returns: Json };
       get_my_charging_history: {
         Args: {
@@ -71,6 +77,9 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_my_access: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_my_active_session: { Args: Record<PropertyKey, never>; Returns: Json };
+      can_read_queue: { Args: Record<PropertyKey, never>; Returns: boolean };
       get_my_dashboard: {
         Args: { p_month?: number; p_year?: number };
         Returns: Json;

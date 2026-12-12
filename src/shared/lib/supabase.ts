@@ -70,4 +70,3 @@ function createBrowserClient(
 }
 
 export const supabase = createBrowserClient(DRIVER_STORAGE_KEY, driverStorage);
-export const adminSupabase = createBrowserClient('charging-queue-admin');
