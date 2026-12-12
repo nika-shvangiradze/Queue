@@ -119,6 +119,24 @@ export async function adminTerminateCharging(entryId: string, reason: string): P
   return parseAdminDashboard(data);
 }
 
+export async function adminReorderWaiting(
+  entryId: string,
+  newPosition: number,
+  expectedPosition: number,
+  expectedRevision: number,
+  reason: string,
+): Promise<AdminDashboard> {
+  const { data, error } = await supabase.rpc('admin_reorder_waiting', {
+    p_entry_id: entryId,
+    p_new_position: newPosition,
+    p_expected_position: expectedPosition,
+    p_expected_revision: expectedRevision,
+    p_reason: reason,
+  });
+  if (error) throw error;
+  return parseAdminDashboard(data);
+}
+
 export async function adminPurgeHistory(): Promise<AdminDashboard> {
   const { data, error } = await supabase.rpc('admin_purge_history');
   if (error) throw error;

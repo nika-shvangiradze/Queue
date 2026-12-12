@@ -238,6 +238,29 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
     expect(result.error?.message).toContain('FORBIDDEN');
   });
 
+  it('rejects queue reordering from unauthenticated and non-admin callers', async () => {
+    const anon = client();
+    const anonymousAttempt = await anon.rpc('admin_reorder_waiting', {
+      p_entry_id: crypto.randomUUID(),
+      p_new_position: 1,
+      p_expected_position: 2,
+      p_expected_revision: 1,
+      p_reason: 'არაავტორიზებული მცდელობა',
+    });
+    expect(anonymousAttempt.error).not.toBeNull();
+
+    const driver = await registeredDriver('reorder');
+    if (!driver) return;
+    const forbidden = await driver.rpc('admin_reorder_waiting', {
+      p_entry_id: crypto.randomUUID(),
+      p_new_position: 1,
+      p_expected_position: 2,
+      p_expected_revision: 1,
+      p_reason: 'არაადმინისტრატორის მცდელობა',
+    });
+    expect(forbidden.error?.message).toContain('FORBIDDEN');
+  });
+
   it('rejects a departure that is not in the future', async () => {
     if (!(await queueIsIdle())) return;
     const driver = await registeredDriver('departure');

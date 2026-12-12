@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { supabase } from '../../../shared/lib/supabase';
 import { Header } from '../../queue/components/Header';
 import { AppNav } from '../../../shared/ui/AppNav';
 import { Button } from '../../../shared/ui/Button';
@@ -10,6 +11,7 @@ import { useAuth } from '../../auth/useAuth';
 import {
   adminPurgeHistory,
   adminRemoveWaiting,
+  adminReorderWaiting,
   adminSetAccountStatus,
   adminTerminateCharging,
   fetchAdminDashboard,
@@ -27,6 +29,7 @@ const actionLabels: Record<string, string> = {
   suspend_user: 'ანგარიშის შეჩერება',
   reactivate_user: 'ანგარიშის აღდგენა',
   suspend_remove_waiting: 'შეჩერებისას რიგიდან ამოღება',
+  reorder_queue: 'რიგის პოზიციის შეცვლა',
 };
 
 const statusLabels: Record<string, string> = {
@@ -69,7 +72,9 @@ export function AdminPage() {
   const [confirm, setConfirm] = useState<PendingAction | null>(null);
   const [reason, setReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [targetPositions, setTargetPositions] = useState<Record<string, number>>({});
 
   const dashboard = useQuery({
     queryKey: ['admin-dashboard'],
@@ -90,6 +95,20 @@ export function AdminPage() {
     await queryClient.invalidateQueries({ queryKey: ['queue-snapshot'] });
     await refreshAccess();
   };
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('admin-queue-public-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'queue_public' }, () => {
+        void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+        void queryClient.invalidateQueries({ queryKey: ['queue-snapshot'] });
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
 
   const removeWaiting = useMutation({
     mutationFn: ({ id, why }: { id: string; why: string }) => adminRemoveWaiting(id, why),
@@ -123,6 +142,7 @@ export function AdminPage() {
     }
     setBusy(true);
     setActionError(null);
+    setActionSuccess(null);
     try {
       await confirm.run(reason.trim());
       setConfirm(null);
@@ -133,6 +153,35 @@ export function AdminPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function requestReorder(
+    entry: { id: string; position: number; displayName: string },
+    newPosition: number,
+    kind: 'up' | 'down' | 'to',
+  ) {
+    const revision = dashboard.data?.queueRevision ?? 0;
+    const title =
+      kind === 'up'
+        ? `${entry.displayName} გადავიტანოთ ზემოთ, პოზიციაზე ${newPosition}?`
+        : kind === 'down'
+          ? `${entry.displayName} გადავიტანოთ ქვემოთ, პოზიციაზე ${newPosition}?`
+          : `${entry.displayName} გადავიტანოთ პოზიციაზე ${newPosition}?`;
+
+    setActionSuccess(null);
+    setConfirm({
+      title,
+      requireReason: true,
+      run: async (why) => {
+        await adminReorderWaiting(entry.id, newPosition, entry.position, revision, why);
+        setActionSuccess('რიგის პოზიცია შეიცვალა.');
+        setTargetPositions((current) => {
+          const next = { ...current };
+          delete next[entry.id];
+          return next;
+        });
+      },
+    });
   }
 
   const overview = dashboard.data?.overview;
@@ -405,31 +454,85 @@ export function AdminPage() {
             <p className="empty-state">რიგი ცარიელია</p>
           ) : (
             <ul className="admin-list">
-              {dashboard.data.waiting.map((entry) => (
-                <li key={entry.id} className="admin-row">
-                  <div>
-                    <strong>
-                      {entry.position}. {entry.displayName}
-                    </strong>
-                    <p>
-                      {formatDateLabel(entry.joinedAt)}, {formatTime(entry.joinedAt)}
-                    </p>
-                  </div>
-                  <Button
-                    variant="danger"
-                    disabled={removeWaiting.isPending}
-                    onClick={() =>
-                      setConfirm({
-                        title: 'ამოვიღოთ ეს ჩანაწერი რიგიდან?',
-                        requireReason: true,
-                        run: (why) => removeWaiting.mutateAsync({ id: entry.id, why }).then(() => undefined),
-                      })
-                    }
-                  >
-                    რიგიდან ამოღება
-                  </Button>
-                </li>
-              ))}
+              {dashboard.data.waiting.map((entry, index, list) => {
+                const selected = targetPositions[entry.id] ?? entry.position;
+                return (
+                  <li key={entry.id} className="admin-row queue-manage-row">
+                    <div>
+                      <strong>
+                        <span className="queue-position-badge" aria-label={`მიმდინარე პოზიცია ${entry.position}`}>
+                          {entry.position}
+                        </span>
+                        {entry.displayName}
+                        {entry.isSelf ? ' (თქვენ)' : ''}
+                      </strong>
+                      <p>მიმდინარე პოზიცია: {entry.position}</p>
+                      <p>
+                        {formatDateLabel(entry.joinedAt)}, {formatTime(entry.joinedAt)}
+                      </p>
+                    </div>
+                    <div className="queue-reorder">
+                      <Button
+                        variant="secondary"
+                        className="queue-move-btn"
+                        aria-label={`${entry.displayName} ზემოთ გადატანა`}
+                        disabled={index === 0 || busy}
+                        onClick={() => requestReorder(entry, entry.position - 1, 'up')}
+                      >
+                        <span aria-hidden="true">↑</span>
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        className="queue-move-btn"
+                        aria-label={`${entry.displayName} ქვემოთ გადატანა`}
+                        disabled={index === list.length - 1 || busy}
+                        onClick={() => requestReorder(entry, entry.position + 1, 'down')}
+                      >
+                        <span aria-hidden="true">↓</span>
+                      </Button>
+                      <label className="queue-position-field" htmlFor={`queue-position-${entry.id}`}>
+                        <span>პოზიციაზე გადატანა</span>
+                        <select
+                          id={`queue-position-${entry.id}`}
+                          value={selected}
+                          onChange={(event) =>
+                            setTargetPositions((current) => ({
+                              ...current,
+                              [entry.id]: Number(event.target.value),
+                            }))
+                          }
+                        >
+                          {list.map((item) => (
+                            <option key={item.position} value={item.position}>
+                              {item.position}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <Button
+                        variant="secondary"
+                        disabled={busy || selected === entry.position}
+                        onClick={() => requestReorder(entry, selected, 'to')}
+                      >
+                        გადატანა
+                      </Button>
+                      <Button
+                        variant="danger"
+                        disabled={removeWaiting.isPending}
+                        onClick={() =>
+                          setConfirm({
+                            title: 'ამოვიღოთ ეს ჩანაწერი რიგიდან?',
+                            requireReason: true,
+                            run: (why) => removeWaiting.mutateAsync({ id: entry.id, why }).then(() => undefined),
+                          })
+                        }
+                      >
+                        რიგიდან ამოღება
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
 
@@ -467,12 +570,29 @@ export function AdminPage() {
                       {formatTime(entry.createdAt)}
                     </p>
                     {typeof entry.details === 'string' && entry.details ? <p>მიზეზი: {entry.details}</p> : null}
+                    {entry.details && typeof entry.details === 'object' && !Array.isArray(entry.details) ? (
+                      <p>
+                        {typeof (entry.details as { previousPosition?: unknown }).previousPosition === 'number'
+                          ? `პოზიცია ${(entry.details as { previousPosition: number }).previousPosition} → ${
+                              typeof (entry.details as { newPosition?: unknown }).newPosition === 'number'
+                                ? (entry.details as { newPosition: number }).newPosition
+                                : '—'
+                            }`
+                          : null}
+                      </p>
+                    ) : null}
                   </div>
                 </li>
               ))}
             </ul>
           )}
         </section>
+      ) : null}
+
+      {actionSuccess ? (
+        <p className="form-success" role="status">
+          {actionSuccess}
+        </p>
       ) : null}
 
       {actionError ? (

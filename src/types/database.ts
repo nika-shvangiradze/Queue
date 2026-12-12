@@ -22,6 +22,7 @@ export type Database = {
           joined_at: string;
           last_name: string;
           planned_departure_at: string | null;
+          queue_rank: number;
           status: string;
           updated_at: string;
         };
@@ -33,6 +34,7 @@ export type Database = {
           join_seq: number;
           joined_at: string;
           last_name: string;
+          queue_rank?: number;
           planned_departure_at?: string | null;
           status: string;
           updated_at?: string;
@@ -45,6 +47,7 @@ export type Database = {
           join_seq?: number;
           joined_at?: string;
           last_name?: string;
+          queue_rank?: number;
           planned_departure_at?: string | null;
           status?: string;
           updated_at?: string;
@@ -61,6 +64,16 @@ export type Database = {
       admin_register_local: { Args: { p_user_id: string }; Returns: undefined };
       admin_list_users: { Args: { p_search?: string; p_status?: string }; Returns: Json };
       admin_remove_waiting: { Args: { p_entry_id: string; p_reason: string }; Returns: Json };
+      admin_reorder_waiting: {
+        Args: {
+          p_entry_id: string;
+          p_expected_position: number;
+          p_expected_revision: number;
+          p_new_position: number;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
       admin_set_account_status: {
         Args: { p_reason?: string; p_status: string; p_user_id: string };
         Returns: Json;

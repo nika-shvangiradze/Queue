@@ -40,6 +40,7 @@ export type AdminWaitingEntry = {
   displayName: string;
   joinedAt: string;
   status: string;
+  isSelf: boolean;
 };
 
 export type AdminActiveSession = {
@@ -84,6 +85,7 @@ export type AdminDashboard = {
   audit: AdminAuditEntry[];
   history: AdminHistoryRow[];
   overview: AdminOverview;
+  queueRevision: number;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -184,7 +186,7 @@ function parseAdminWaiting(value: unknown): AdminWaitingEntry | null {
   const joinedAt = asString(value.joinedAt);
   const status = asString(value.status);
   if (!id || position === null || !displayName || !joinedAt || !status) return null;
-  return { id, position, displayName, joinedAt, status };
+  return { id, position, displayName, joinedAt, status, isSelf: value.isSelf === true };
 }
 
 function parseAdminActive(value: unknown): AdminActiveSession | null {
@@ -251,6 +253,7 @@ export function parseAdminDashboard(value: unknown): AdminDashboard {
         },
       ];
     }),
+    queueRevision: asNumber(value.queueRevision) ?? 0,
     overview: {
       totalRegisteredDrivers: asNumber(overviewSource.totalRegisteredDrivers) ?? 0,
       pendingApprovals: asNumber(overviewSource.pendingApprovals) ?? 0,
