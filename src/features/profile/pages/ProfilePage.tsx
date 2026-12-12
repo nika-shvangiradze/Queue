@@ -1,0 +1,270 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Header } from '../../queue/components/Header';
+import { AppNav } from '../../../shared/ui/AppNav';
+import { Button } from '../../../shared/ui/Button';
+import { TextField } from '../../../shared/ui/TextField';
+import { PasswordField } from '../../../shared/ui/PasswordField';
+import { validateName } from '../../queue/lib/names';
+import {
+  messageFromError,
+  normalizePlateInput,
+  validateEmail,
+  validatePassword,
+  validatePlate,
+} from '../../queue/lib/errors';
+import {
+  fetchProfile,
+  requestAccountDeletion,
+  updateProfileName,
+  updateProfilePlate,
+} from '../../dashboard/api/dashboardApi';
+import { changeEmail, changePassword, signOutDriver } from '../../auth/api/authApi';
+import { supabase } from '../../../shared/lib/supabase';
+
+export function ProfilePage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const profile = useQuery({ queryKey: ['my-profile'], queryFn: fetchProfile });
+  const [firstName, setFirstName] = useState<string | null>(null);
+  const [lastName, setLastName] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [plate, setPlate] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [nextPassword, setNextPassword] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const shownFirst = firstName ?? profile.data?.firstName ?? '';
+  const shownLast = lastName ?? profile.data?.lastName ?? '';
+  const shownEmail = email ?? profile.data?.email ?? '';
+  const shownPlate = plate ?? profile.data?.vehiclePlate ?? '';
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['my-profile'] });
+    await queryClient.invalidateQueries({ queryKey: ['my-dashboard'] });
+  };
+
+  const saveName = useMutation({
+    mutationFn: () => updateProfileName(shownFirst, shownLast),
+    onSuccess: refresh,
+  });
+  const savePlate = useMutation({
+    mutationFn: () => updateProfilePlate(normalizePlateInput(shownPlate)),
+    onSuccess: refresh,
+  });
+
+  async function handleName(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nameError = validateName(shownFirst) ?? validateName(shownLast);
+    if (nameError) {
+      setError(nameError);
+      return;
+    }
+    setError(null);
+    try {
+      await saveName.mutateAsync();
+      setMessage('სახელი და გვარი განახლდა.');
+    } catch (caught) {
+      setError(messageFromError(caught));
+    }
+  }
+
+  async function handleEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const emailError = validateEmail(shownEmail);
+    if (emailError) {
+      setError(emailError);
+      return;
+    }
+    setError(null);
+    try {
+      await changeEmail(shownEmail);
+      setMessage('ელფოსტის შესაცვლელად დაადასტურეთ ახალი მისამართი გამოგზავნილი წერილით.');
+    } catch (caught) {
+      setError(messageFromError(caught));
+    }
+  }
+
+  async function handlePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const passwordError = validatePassword(nextPassword);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
+    setError(null);
+    try {
+      await changePassword(currentPassword, nextPassword);
+      setCurrentPassword('');
+      setNextPassword('');
+      setMessage('პაროლი შეიცვალა.');
+    } catch (caught) {
+      setError(messageFromError(caught));
+    }
+  }
+
+  async function handlePlate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const plateError = validatePlate(shownPlate);
+    if (plateError) {
+      setError(plateError);
+      return;
+    }
+    setError(null);
+    try {
+      await savePlate.mutateAsync();
+      setMessage('ავტომობილის ნომერი განახლდა.');
+    } catch (caught) {
+      setError(messageFromError(caught));
+    }
+  }
+
+  async function leave(allDevices: boolean) {
+    setError(null);
+    try {
+      await signOutDriver(allDevices);
+      queryClient.clear();
+      navigate('/login', { replace: true });
+    } catch (caught) {
+      setError(messageFromError(caught));
+    }
+  }
+
+  async function removeAccount() {
+    const confirmed = window.confirm('ანგარიში წაიშლება. გსურთ გაგრძელება?');
+    if (!confirmed) return;
+    setError(null);
+    try {
+      await requestAccountDeletion();
+      await supabase.auth.signOut({ scope: 'local' });
+      queryClient.clear();
+      navigate('/register', { replace: true });
+    } catch (caught) {
+      setError(messageFromError(caught));
+    }
+  }
+
+  return (
+    <main className="app-shell with-nav">
+      <Header />
+      <AppNav />
+      <h2>პროფილი</h2>
+      {profile.isLoading ? <p className="loading-state">იტვირთება...</p> : null}
+      {profile.error ? (
+        <p className="form-error" role="alert">
+          {messageFromError(profile.error)}
+        </p>
+      ) : null}
+
+      {profile.data ? (
+        <section className="profile-card">
+          <p>
+            {profile.data.firstName} {profile.data.lastName}
+          </p>
+          <p>{profile.data.email}</p>
+          <p>ავტომობილი: {profile.data.vehiclePlate}</p>
+          <p>{profile.data.emailConfirmed ? 'ელფოსტა დადასტურებულია' : 'ელფოსტა ჯერ არ არის დადასტურებული'}</p>
+        </section>
+      ) : null}
+
+      <form className="join-form" onSubmit={(event) => void handleName(event)}>
+        <TextField
+          id="profile-first-name"
+          label="სახელი"
+          name="firstName"
+          autoComplete="given-name"
+          value={shownFirst}
+          onChange={(event) => setFirstName(event.target.value)}
+          maxLength={40}
+          required
+        />
+        <TextField
+          id="profile-last-name"
+          label="გვარი"
+          name="lastName"
+          autoComplete="family-name"
+          value={shownLast}
+          onChange={(event) => setLastName(event.target.value)}
+          maxLength={40}
+          required
+        />
+        <Button type="submit" disabled={saveName.isPending}>
+          სახელის შენახვა
+        </Button>
+      </form>
+
+      <form className="join-form" onSubmit={(event) => void handleEmail(event)}>
+        <TextField
+          id="profile-email"
+          label="ელფოსტა"
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={shownEmail}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+        />
+        <Button type="submit">ელფოსტის შეცვლა</Button>
+      </form>
+
+      <form className="join-form" onSubmit={(event) => void handlePassword(event)}>
+        <PasswordField
+          id="profile-current-password"
+          label="მიმდინარე პაროლი"
+          name="currentPassword"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(event) => setCurrentPassword(event.target.value)}
+          required
+        />
+        <PasswordField
+          id="profile-next-password"
+          label="ახალი პაროლი"
+          name="newPassword"
+          autoComplete="new-password"
+          value={nextPassword}
+          onChange={(event) => setNextPassword(event.target.value)}
+          minLength={8}
+          required
+        />
+        <Button type="submit">პაროლის შეცვლა</Button>
+      </form>
+
+      <form className="join-form" onSubmit={(event) => void handlePlate(event)}>
+        <TextField
+          id="profile-plate"
+          label="ავტომობილის ნომერი"
+          name="vehiclePlate"
+          autoComplete="off"
+          value={shownPlate}
+          onChange={(event) => setPlate(event.target.value)}
+          required
+        />
+        <Button type="submit" disabled={savePlate.isPending}>
+          ნომრის შენახვა
+        </Button>
+      </form>
+
+      {message ? <p className="session-note">{message}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="profile-actions">
+        <Button variant="secondary" onClick={() => void leave(false)}>
+          გასვლა
+        </Button>
+        <Button variant="secondary" onClick={() => void leave(true)}>
+          გასვლა ყველა მოწყობილობიდან
+        </Button>
+        <Button variant="danger" onClick={() => void removeAccount()}>
+          ანგარიშის წაშლის მოთხოვნა
+        </Button>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,97 @@
+const messages: Record<string, string> = {
+  INVALID_NAME: 'შეიყვანეთ სწორი სახელი და გვარი.',
+  INVALID_PLATE: 'შეიყვანეთ სწორი ავტომობილის ნომერი.',
+  INVALID_EMAIL: 'შეიყვანეთ სწორი ელფოსტის მისამართი.',
+  INVALID_MONTH: 'აირჩიეთ სწორი თვე.',
+  PLATE_TAKEN: 'ეს ავტომობილის ნომერი უკვე რეგისტრირებულია.',
+  PLATE_CHANGE_BLOCKED: 'ნომრის შეცვლა შეუძლებელია, სანამ რიგში დგახართ ან იტენებით.',
+  ACCOUNT_DELETE_BLOCKED: 'ანგარიშის წაშლამდე დატოვეთ რიგი ან დაასრულეთ დატენვა.',
+  ACCOUNT_DELETION_PENDING: 'ანგარიშის წაშლა უკვე მოთხოვნილია.',
+  REGISTERED_ACCOUNT_REQUIRED: 'ამ მოქმედებისთვის შედით ანგარიშით.',
+  EMAIL_NOT_CONFIRMED: 'ჯერ დაადასტურეთ ელფოსტის მისამართი.',
+  PROFILE_REQUIRED: 'ანგარიშის პროფილი ვერ მოიძებნა.',
+  NOT_AUTHENTICATED: 'სესია ვერ დადასტურდა. შედით თავიდან.',
+  NOT_YOUR_TURN: 'დატენვის დაწყება მხოლოდ რიგის პირველ მძღოლს შეუძლია.',
+  CHARGER_BUSY: 'დამტენი უკვე დაკავებულია.',
+  INVALID_DEPARTURE: 'გაყვანის დრო უნდა იყოს მინიმუმ ერთი წუთით გვიან.',
+  DEPARTURE_TOO_FAR: 'გაყვანის დრო 18 საათზე მეტით არ უნდა იყოს დაშორებული.',
+  NOT_CHARGING: 'აქტიური დატენვა ვერ მოიძებნა.',
+  NOT_IN_QUEUE: 'თქვენ რიგში არ ხართ.',
+  RATE_LIMITED: 'ძალიან ბევრი მოთხოვნა გაიგზავნა. ცოტა ხანში სცადეთ თავიდან.',
+  FORBIDDEN: 'ამ მოქმედების უფლება არ გაქვთ.',
+  ENTRY_NOT_FOUND: 'ჩანაწერი ვერ მოიძებნა.',
+  CONFIG: 'აპლიკაციის კონფიგურაცია არასრულია.',
+};
+
+export function messageFromError(error: unknown): string {
+  const raw =
+    typeof error === 'object' && error !== null && 'message' in error
+      ? String((error as { message: unknown }).message)
+      : String(error ?? '');
+  const lower = raw.toLowerCase();
+
+  for (const [code, message] of Object.entries(messages)) {
+    if (raw.includes(code)) {
+      return message;
+    }
+  }
+
+  if (lower.includes('captcha')) {
+    return 'უსაფრთხოების შემოწმება ვერ დასრულდა. სცადეთ თავიდან.';
+  }
+  if (lower.includes('email not confirmed') || lower.includes('email_not_confirmed')) {
+    return 'ჯერ დაადასტურეთ ელფოსტის მისამართი.';
+  }
+  if (lower.includes('invalid login credentials') || lower.includes('invalid credentials')) {
+    return 'ელფოსტა ან პაროლი არასწორია.';
+  }
+  if (lower.includes('already registered') || lower.includes('user already exists')) {
+    return 'ეს ელფოსტა უკვე რეგისტრირებულია.';
+  }
+  if (lower.includes('password') && (lower.includes('least') || lower.includes('short') || lower.includes('weak'))) {
+    return 'პაროლი უნდა იყოს მინიმუმ 8 სიმბოლო.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('over_email_send_rate_limit')) {
+    return 'ძალიან ბევრი მოთხოვნა გაიგზავნა. ცოტა ხანში სცადეთ თავიდან.';
+  }
+  if (lower.includes('database error saving new user') || lower.includes('plate_taken')) {
+    return 'რეგისტრაცია ვერ დასრულდა. შეამოწმეთ მონაცემები ან გამოიყენეთ სხვა ნომერი.';
+  }
+  if (lower.includes('anonymous')) {
+    return 'ამ მოქმედებისთვის შედით ანგარიშით.';
+  }
+  if (lower.includes('failed to fetch') || lower.includes('network')) {
+    return 'კავშირი ვერ დამყარდა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.';
+  }
+  return 'მოქმედება ვერ შესრულდა. სცადეთ თავიდან.';
+}
+
+export function validateEmail(value: string): string | null {
+  const email = value.trim().toLowerCase();
+  if (email.length < 5 || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return 'შეიყვანეთ სწორი ელფოსტის მისამართი.';
+  }
+  return null;
+}
+
+export function validatePassword(value: string): string | null {
+  if (value.length < 8) {
+    return 'პაროლი უნდა იყოს მინიმუმ 8 სიმბოლო.';
+  }
+  if (value.length > 72) {
+    return 'პაროლი ძალიან გრძელია.';
+  }
+  return null;
+}
+
+export function normalizePlateInput(value: string): string {
+  return value.trim().toUpperCase().replace(/[\s-]+/g, '');
+}
+
+export function validatePlate(value: string): string | null {
+  const plate = normalizePlateInput(value);
+  if (!/^[A-Z0-9]{4,12}$/.test(plate) || !/[A-Z]/.test(plate) || !/[0-9]/.test(plate)) {
+    return 'შეიყვანეთ სწორი ავტომობილის ნომერი.';
+  }
+  return null;
+}
