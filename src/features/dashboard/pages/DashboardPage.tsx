@@ -7,6 +7,7 @@ import { messageFromError } from '../../queue/lib/errors';
 import { formatDateLabel, formatTime } from '../../queue/lib/time';
 import { fetchDashboard, fetchHistory } from '../api/dashboardApi';
 import { useQueueSnapshot } from '../../queue/hooks/useQueueSnapshot';
+import { MonthPicker } from '../components/MonthPicker';
 
 const MONTHS = [
   'იანვარი',
@@ -90,25 +91,18 @@ export function DashboardPage() {
       <AppNav />
       <h2>პირადი სტატისტიკა</h2>
 
-      <label className="field" htmlFor="month-select">
-        <span>თვე</span>
-        <select
-          id="month-select"
-          value={`${year}-${month}`}
-          onChange={(event) => {
-            const [nextYear, nextMonth] = event.target.value.split('-').map(Number);
-            setYear(nextYear ?? initial.year);
-            setMonth(nextMonth ?? initial.month);
-            setPage(1);
-          }}
-        >
-          {options.map((option) => (
-            <option key={`${option.year}-${option.month}`} value={`${option.year}-${option.month}`}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <MonthPicker
+        id="month-select"
+        label="თვე"
+        year={year}
+        month={month}
+        options={options}
+        onChange={(nextYear, nextMonth) => {
+          setYear(nextYear);
+          setMonth(nextMonth);
+          setPage(1);
+        }}
+      />
 
       {dashboard.isLoading ? <p className="loading-state">იტვირთება...</p> : null}
       {dashboard.error ? (

@@ -715,9 +715,106 @@ a {
   min-height: 48px;
   border: 1px solid #d5cfc2;
   border-radius: 14px;
-  padding: 10px 14px;
+  padding: 10px 42px 10px 14px;
+  background-color: #fffdf8;
+  background-image: linear-gradient(45deg, transparent 50%, #1d4a32 50%), linear-gradient(135deg, #1d4a32 50%, transparent 50%);
+  background-position: calc(100% - 20px) 22px, calc(100% - 14px) 22px;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  color: #142018;
+  appearance: none;
+  font: inherit;
+}
+
+.month-picker {
+  position: relative;
+  max-width: 360px;
+  margin: 8px 0 16px;
+}
+
+.month-picker-button {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #d5cfc2;
+  border-radius: 16px;
+  padding: 10px 16px;
   background: #fffdf8;
   color: #142018;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.month-picker-button[aria-expanded='true'] {
+  border-color: #1d4a32;
+  box-shadow: 0 0 0 3px rgba(200, 242, 90, 0.5);
+}
+
+.month-picker-chevron {
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid #1d4a32;
+  border-bottom: 2px solid #1d4a32;
+  transform: rotate(45deg);
+  margin-top: -4px;
+  flex: 0 0 auto;
+}
+
+.month-picker-button[aria-expanded='true'] .month-picker-chevron {
+  transform: rotate(225deg);
+  margin-top: 4px;
+}
+
+.month-picker-list {
+  position: absolute;
+  z-index: 12;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  max-height: 280px;
+  overflow: auto;
+  background: #fffdf8;
+  border: 1px solid #e5dfd2;
+  border-radius: 18px;
+  box-shadow: 0 16px 36px rgba(16, 40, 28, 0.14);
+}
+
+.month-picker-option {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.month-picker-option.is-active {
+  background: #eef6d2;
+}
+
+.month-picker-option.is-selected {
+  background: #c8f25a;
+  color: #122016;
+}
+
+.month-picker-check {
+  font-weight: 700;
+}
+
+@media (max-width: 420px) {
+  .month-picker {
+    max-width: none;
+  }
 }
 
 .compact-status {
