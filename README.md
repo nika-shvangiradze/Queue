@@ -56,11 +56,12 @@ Production ადმინისტრატორი იქმნება ხ�
 1. დააკავშირეთ რეპოზიტორია Netlify-თან.
 2. Build command: `npm run build`
 3. Publish directory: `dist`
-4. დაამატეთ production environment variables:
+4. Node.js 24 გამოიყენება `.nvmrc` და `netlify.toml` ფაილებიდან.
+5. დაამატეთ production environment variables:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_PUBLISHABLE_KEY`
    - სურვილის შემთხვევაში `VITE_CAPTCHA_SITE_KEY` და `VITE_CAPTCHA_PROVIDER`
-5. `netlify.toml` და `public/_redirects` უზრუნველყოფს SPA მარშრუტიზაციას, მათ შორის `/admin` გვერდის პირდაპირ გახსნას.
+6. `netlify.toml` და `public/_redirects` უზრუნველყოფს SPA მარშრუტიზაციას, მათ შორის `/admin` გვერდის პირდაპირ გახსნას.
 
 Vite ცვლადები ჩაიწერება build-ის დროს, ამიტომ მათი შეცვლის შემდეგ საჭიროა ხელახალი deploy.
 

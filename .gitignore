@@ -18,6 +18,7 @@ playwright-report
 test-results
 coverage
 supabase/.temp
+supabase/.branches
 
 # Editor directories and files
 .vscode/*
