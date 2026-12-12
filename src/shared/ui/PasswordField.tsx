@@ -9,8 +9,8 @@ export function PasswordField({ label, id, ...props }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
-    <label className="field" htmlFor={id}>
-      <span>{label}</span>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
       <span className="password-wrap">
         <input id={id} type={visible ? 'text' : 'password'} {...props} />
         <button
@@ -18,11 +18,12 @@ export function PasswordField({ label, id, ...props }: PasswordFieldProps) {
           className="password-toggle"
           onClick={() => setVisible((value) => !value)}
           aria-pressed={visible}
+          aria-controls={id}
           aria-label={visible ? 'პაროლის დამალვა' : 'პაროლის ჩვენება'}
         >
           {visible ? 'დამალვა' : 'ჩვენება'}
         </button>
       </span>
-    </label>
+    </div>
   );
 }

@@ -16,9 +16,9 @@ test('public visitors can view the queue and are sent to login before joining', 
     await expect(page.getByLabel('დამიმახსოვრე')).toBeChecked();
     await expect(page.getByRole('link', { name: 'დაგავიწყდათ პაროლი?' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'რეგისტრაცია' })).toBeVisible();
-    await expect(page.getByLabel('პაროლი')).toHaveAttribute('type', 'password');
+    await expect(page.locator('#login-password')).toHaveAttribute('type', 'password');
     await page.getByRole('button', { name: 'პაროლის ჩვენება' }).click();
-    await expect(page.getByLabel('პაროლი')).toHaveAttribute('type', 'text');
+    await expect(page.locator('#login-password')).toHaveAttribute('type', 'text');
   }
 });
 
@@ -29,7 +29,7 @@ test('registration asks for the five required fields', async ({ page }) => {
   await expect(page.getByLabel('გვარი')).toBeVisible();
   await expect(page.getByLabel('ავტომობილის ნომერი')).toBeVisible();
   await expect(page.getByLabel('ელფოსტა')).toBeVisible();
-  await expect(page.getByLabel('პაროლი')).toBeVisible();
+  await expect(page.locator('#register-password')).toBeVisible();
   await expect(page.locator('input')).toHaveCount(5);
 });
 
