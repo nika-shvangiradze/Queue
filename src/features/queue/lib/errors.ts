@@ -8,7 +8,7 @@ const messages: Record<string, string> = {
   ACCOUNT_DELETE_BLOCKED: 'ანგარიშის წაშლამდე დატოვეთ რიგი ან დაასრულეთ დატენვა.',
   ACCOUNT_DELETION_PENDING: 'ანგარიშის წაშლა უკვე მოთხოვნილია.',
   REGISTERED_ACCOUNT_REQUIRED: 'ამ მოქმედებისთვის შედით ანგარიშით.',
-  EMAIL_NOT_CONFIRMED: 'ჯერ დაადასტურეთ ელფოსტის მისამართი.',
+  EMAIL_TAKEN: 'ეს ელფოსტა უკვე რეგისტრირებულია.',
   PROFILE_REQUIRED: 'ანგარიშის პროფილი ვერ მოიძებნა.',
   NOT_AUTHENTICATED: 'სესია ვერ დადასტურდა. შედით თავიდან.',
   NOT_YOUR_TURN: 'დატენვის დაწყება მხოლოდ რიგის პირველ მძღოლს შეუძლია.',
@@ -38,9 +38,6 @@ export function messageFromError(error: unknown): string {
 
   if (lower.includes('captcha')) {
     return 'უსაფრთხოების შემოწმება ვერ დასრულდა. სცადეთ თავიდან.';
-  }
-  if (lower.includes('email not confirmed') || lower.includes('email_not_confirmed')) {
-    return 'ჯერ დაადასტურეთ ელფოსტის მისამართი.';
   }
   if (lower.includes('invalid login credentials') || lower.includes('invalid credentials')) {
     return 'ელფოსტა ან პაროლი არასწორია.';

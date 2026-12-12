@@ -14,7 +14,8 @@ test('public visitors can view the queue and are sent to login before joining', 
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole('heading', { name: 'შესვლა' })).toBeVisible();
     await expect(page.getByLabel('დამიმახსოვრე')).toBeChecked();
-    await expect(page.getByRole('link', { name: 'დაგავიწყდათ პაროლი?' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'დაგავიწყდათ პაროლი?' })).toHaveCount(0);
+    await expect(page.getByText('დავიწყებული პაროლი ავტომატურად ვერ აღდგება.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'რეგისტრაცია' })).toBeVisible();
     await expect(page.locator('#login-password')).toHaveAttribute('type', 'password');
     await page.getByRole('button', { name: 'პაროლის ჩვენება' }).click();

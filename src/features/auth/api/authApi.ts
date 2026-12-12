@@ -1,10 +1,6 @@
 import { captchaConfig } from '../captcha';
 import { setRememberMe, supabase } from '../../../shared/lib/supabase';
 
-function redirectTo(path: string): string {
-  return `${window.location.origin}${path}`;
-}
-
 export async function registerDriver(input: {
   firstName: string;
   lastName: string;
@@ -12,7 +8,7 @@ export async function registerDriver(input: {
   email: string;
   password: string;
   captchaToken?: string;
-}): Promise<{ needsVerification: boolean }> {
+}): Promise<void> {
   const { error: validationError } = await supabase.rpc('validate_registration_input', {
     p_first_name: input.firstName,
     p_last_name: input.lastName,
@@ -22,11 +18,11 @@ export async function registerDriver(input: {
   if (validationError) throw validationError;
 
   setRememberMe(true);
+  const email = input.email.trim().toLowerCase();
   const { data, error } = await supabase.auth.signUp({
-    email: input.email.trim().toLowerCase(),
+    email,
     password: input.password,
     options: {
-      emailRedirectTo: redirectTo('/auth/callback'),
       captchaToken: input.captchaToken,
       data: {
         first_name: input.firstName,
@@ -36,11 +32,18 @@ export async function registerDriver(input: {
     },
   });
   if (error) throw error;
-  const needsVerification = !data.session || !data.user?.email_confirmed_at;
-  if (data.session && needsVerification) {
-    await supabase.auth.signOut({ scope: 'local' });
+  if (data.user && (data.user.identities?.length ?? 0) === 0 && !data.session) {
+    throw new Error('EMAIL_TAKEN');
   }
-  return { needsVerification };
+  if (data.session) return;
+
+  const signedIn = await supabase.auth.signInWithPassword({
+    email,
+    password: input.password,
+    options: captchaConfig() ? { captchaToken: input.captchaToken } : undefined,
+  });
+  if (signedIn.error) throw signedIn.error;
+  if (!signedIn.data.session) throw new Error('NOT_AUTHENTICATED');
 }
 
 export async function signInDriver(input: {
@@ -50,22 +53,10 @@ export async function signInDriver(input: {
   captchaToken?: string;
 }): Promise<void> {
   setRememberMe(input.remember);
-  const { data, error } = await supabase.auth.signInWithPassword({
+  const { error } = await supabase.auth.signInWithPassword({
     email: input.email.trim().toLowerCase(),
     password: input.password,
     options: captchaConfig() ? { captchaToken: input.captchaToken } : undefined,
-  });
-  if (error) throw error;
-  if (data.user && !data.user.email_confirmed_at) {
-    await supabase.auth.signOut({ scope: 'local' });
-    throw new Error('EMAIL_NOT_CONFIRMED');
-  }
-}
-
-export async function requestPasswordReset(email: string, captchaToken?: string): Promise<void> {
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-    redirectTo: redirectTo('/reset-password'),
-    captchaToken,
   });
   if (error) throw error;
 }
@@ -88,23 +79,13 @@ export async function changePassword(currentPassword: string, nextPassword: stri
 }
 
 export async function changeEmail(email: string): Promise<void> {
-  const { error } = await supabase.auth.updateUser(
-    { email: email.trim().toLowerCase() },
-    { emailRedirectTo: redirectTo('/auth/callback') },
-  );
+  const { error } = await supabase.rpc('update_my_email', {
+    p_email: email.trim().toLowerCase(),
+  });
   if (error) throw error;
 }
 
 export async function signOutDriver(allDevices = false): Promise<void> {
   const { error } = await supabase.auth.signOut({ scope: allDevices ? 'global' : 'local' });
-  if (error) throw error;
-}
-
-export async function resendVerification(email: string): Promise<void> {
-  const { error } = await supabase.auth.resend({
-    type: 'signup',
-    email: email.trim().toLowerCase(),
-    options: { emailRedirectTo: redirectTo('/auth/callback') },
-  });
   if (error) throw error;
 }

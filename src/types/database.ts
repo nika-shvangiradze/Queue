@@ -87,6 +87,10 @@ export type Database = {
         Args: { p_planned_departure: string; p_request_id?: string };
         Returns: Json;
       };
+      update_my_email: {
+        Args: { p_email: string };
+        Returns: Json;
+      };
       update_my_name: {
         Args: { p_first_name: string; p_last_name: string };
         Returns: Json;

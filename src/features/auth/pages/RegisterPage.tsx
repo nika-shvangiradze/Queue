@@ -51,7 +51,7 @@ export function RegisterPage() {
     setPending(true);
     setError(null);
     try {
-      const result = await registerDriver({
+      await registerDriver({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         vehiclePlate: normalizePlateInput(plate),
@@ -59,10 +59,6 @@ export function RegisterPage() {
         password,
         captchaToken,
       });
-      if (result.needsVerification) {
-        navigate('/verify-email', { replace: true, state: { email: email.trim().toLowerCase() } });
-        return;
-      }
       navigate('/', { replace: true });
     } catch (caught) {
       setError(messageFromError(caught));

@@ -81,7 +81,8 @@ export function ProfilePage() {
     setError(null);
     try {
       await changeEmail(shownEmail);
-      setMessage('ელფოსტის შესაცვლელად დაადასტურეთ ახალი მისამართი გამოგზავნილი წერილით.');
+      await refresh();
+      setMessage('ელფოსტა შეიცვალა.');
     } catch (caught) {
       setError(messageFromError(caught));
     }
@@ -165,7 +166,7 @@ export function ProfilePage() {
           </p>
           <p>{profile.data.email}</p>
           <p>ავტომობილი: {profile.data.vehiclePlate}</p>
-          <p>{profile.data.emailConfirmed ? 'ელფოსტა დადასტურებულია' : 'ელფოსტა ჯერ არ არის დადასტურებული'}</p>
+          <p>ელფოსტა გამოიყენება მხოლოდ შესვლისთვის.</p>
         </section>
       ) : null}
 

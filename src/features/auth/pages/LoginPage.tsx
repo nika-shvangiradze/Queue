@@ -107,8 +107,8 @@ export function LoginPage() {
           <span aria-hidden="true">→</span>
         </Button>
       </form>
+      <p className="privacy-note">დავიწყებული პაროლი ავტომატურად ვერ აღდგება. პაროლის შეცვლა შესაძლებელია მხოლოდ შესვლის შემდეგ.</p>
       <p className="auth-links">
-        <Link to="/forgot-password">დაგავიწყდათ პაროლი?</Link>
         <Link to="/register">რეგისტრაცია</Link>
       </p>
       <p className="auth-links">

@@ -55,8 +55,12 @@ async function registeredDriver(label: string): Promise<SupabaseClient<Database>
     if (error.message.toLowerCase().includes('rate limit')) return null;
     throw error;
   }
-  if (!data.session || !data.user?.email_confirmed_at) {
-    return null;
+  if (!data.session) {
+    const signedIn = await supabase.auth.signInWithPassword({
+      email,
+      password: 'TestPass123',
+    });
+    if (signedIn.error || !signedIn.data.session) return null;
   }
   created.push(supabase);
   return supabase;
