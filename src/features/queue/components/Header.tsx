@@ -10,7 +10,6 @@ export function Header() {
       <div className="header-rule" aria-hidden="true" />
       <div>
         <h1>დატენვის რიგი</h1>
-        <p>მერიის უფასო დამტენი</p>
       </div>
     </header>
   );

@@ -168,10 +168,6 @@ export function QueuePage() {
           }}
         />
       ) : null}
-
-      <footer className="app-footer">
-        <p>დეტალური დატენვის ჩანაწერები ინახება 90 დღე. თვის ჯამური სტატისტიკა ინახება უფრო დიდხანს.</p>
-      </footer>
     </main>
   );
 }
