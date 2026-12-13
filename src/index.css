@@ -279,9 +279,173 @@ a {
 }
 
 .queue-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
   font-size: 1.15rem;
   font-weight: 600;
+}
+
+.queue-name-text {
+  min-width: 0;
+  flex: 1 1 auto;
   overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.queue-call {
+  margin-left: auto;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.queue-call .call-control,
+.queue-call .call-button {
+  flex-shrink: 0;
+}
+
+.queue-call .call-menu,
+.queue-call .call-notice {
+  left: auto;
+  right: 0;
+}
+
+.driver-name-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.call-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.call-button {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid #d5cfc2;
+  border-radius: 12px;
+  background: #eef6d2;
+  color: #1d4a32;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.call-control-dark .call-button {
+  background: rgba(200, 242, 90, 0.16);
+  border-color: rgba(200, 242, 90, 0.45);
+  color: #c8f25a;
+}
+
+.call-button.is-missing,
+.call-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: #efeae0;
+  color: #6b736c;
+}
+
+.call-control-dark .call-button.is-missing,
+.call-control-dark .call-button:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d7e4d4;
+}
+
+.call-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 8;
+  display: grid;
+  gap: 6px;
+  min-width: 168px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #fffdf8;
+  border: 1px solid #e5dfd2;
+  box-shadow: 0 12px 28px rgba(16, 40, 28, 0.16);
+}
+
+.call-menu button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: #f8f5ee;
+  color: #142018;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  padding: 8px 10px;
+}
+
+.call-notice {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 7;
+  min-width: 180px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #fff4d8;
+  color: #4a3a12;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.phone-input {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.phone-prefix {
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  border: 1px solid #d5cfc2;
+  border-radius: 14px;
+  background: #efeae0;
+  color: #1d4a32;
+  font-weight: 700;
+}
+
+.phone-input input {
+  min-height: 48px;
+  width: 100%;
+  border: 1px solid #d5cfc2;
+  border-radius: 14px;
+  padding: 10px 14px;
+  background: #fffdf8;
+  color: #142018;
+}
+
+.contact-section {
+  margin-top: 16px;
+}
+
+.contact-section h3 {
+  margin: 0 0 8px;
+}
+
+.phone-missing-banner {
+  font-weight: 700;
 }
 
 .queue-name small {
@@ -941,9 +1105,13 @@ a {
   }
 
   .queue-item {
-    grid-template-columns: 32px 1px 44px 1fr;
+    grid-template-columns: 32px 1px 44px minmax(0, 1fr);
     gap: 8px;
     padding: 10px;
+  }
+
+  .queue-call .call-button {
+    flex-shrink: 0;
   }
 }
 

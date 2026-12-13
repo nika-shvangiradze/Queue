@@ -35,16 +35,40 @@ test('direct protected URLs redirect unauthenticated visitors to sign-in', async
   }
 });
 
-test('registration asks for the five required fields', async ({ page }) => {
+test('registration asks for the six required fields', async ({ page }) => {
   await page.goto('/register');
   await expect(page.getByRole('heading', { name: 'რეგისტრაცია' })).toBeVisible();
   await expect(page.getByLabel('სახელი')).toBeVisible();
   await expect(page.getByLabel('გვარი')).toBeVisible();
   await expect(page.getByLabel('ავტომობილის ნომერი')).toBeVisible();
   await expect(page.getByLabel('ელფოსტა')).toBeVisible();
+  await expect(page.getByLabel('ტელეფონის ნომერი')).toBeVisible();
+  await expect(page.locator('.phone-prefix')).toHaveText('+995');
+  await expect(page.getByText('თქვენი საკონტაქტო ნომერი ხელმისაწვდომი იქნება დამტკიცებული მომხმარებლებისთვის')).toBeVisible();
   await expect(page.locator('#register-password')).toBeVisible();
-  await expect(page.locator('input')).toHaveCount(5);
+  await expect(page.locator('input')).toHaveCount(6);
   await expect(page.getByRole('link', { name: 'ადმინისტრირება' })).toHaveCount(0);
+});
+
+test('registration rejects an invalid Georgian phone number', async ({ page }) => {
+  await page.goto('/register');
+  await page.getByLabel('სახელი').fill('ნინო');
+  await page.getByLabel('გვარი').fill('ბერიძე');
+  await page.getByLabel('ავტომობილის ნომერი').fill('AA123BB');
+  await page.getByLabel('ელფოსტა').fill('driver@example.com');
+  await page.getByLabel('ტელეფონის ნომერი').fill('12345');
+  await page.locator('#register-password').fill('TestPass123');
+  await page.getByRole('button', { name: 'რეგისტრაცია' }).click();
+  await expect(page.getByRole('alert')).toHaveText('შეიყვანეთ სწორი ქართული მობილურის ნომერი.');
+});
+
+test('registration form stays usable on a narrow mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/register');
+  await expect(page.getByLabel('ტელეფონის ნომერი')).toBeVisible();
+  await expect(page.locator('.phone-prefix')).toHaveText('+995');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  expect(overflow).toBe(false);
 });
 
 test('admin route uses the shared login and the public page has no admin link', async ({ page }) => {

@@ -63,6 +63,9 @@ export type Database = {
       admin_purge_history: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_register_local: { Args: { p_user_id: string }; Returns: undefined };
       admin_list_users: { Args: { p_search?: string; p_status?: string }; Returns: Json };
+      get_active_queue_contact_flags: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_queue_contact: { Args: { p_entry_id: string }; Returns: Json };
+      update_my_phone: { Args: { p_phone: string }; Returns: Json };
       admin_remove_waiting: { Args: { p_entry_id: string; p_reason: string }; Returns: Json };
       admin_reorder_waiting: {
         Args: {
@@ -127,6 +130,7 @@ export type Database = {
           p_first_name: string;
           p_last_name: string;
           p_vehicle_plate: string;
+          p_phone?: string;
         };
         Returns: Json;
       };

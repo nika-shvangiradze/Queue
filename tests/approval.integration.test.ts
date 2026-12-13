@@ -40,7 +40,7 @@ async function register(label: string) {
     email,
     password,
     options: {
-      data: { first_name: 'ნინო', last_name: 'ბერიძე', vehicle_plate: plate },
+      data: { first_name: 'ნინო', last_name: 'ბერიძე', vehicle_plate: plate, phone: '555987654' },
     },
   });
   if (error) {

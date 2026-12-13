@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { AppNav } from '../../../shared/ui/AppNav';
 import { useAuth } from '../../auth/useAuth';
 import { Button } from '../../../shared/ui/Button';
@@ -8,6 +9,8 @@ import { messageFromError } from '../lib/errors';
 import { useNow } from '../hooks/useNow';
 import { useQueueActions } from '../hooks/useQueueActions';
 import { useQueueSnapshot } from '../hooks/useQueueSnapshot';
+import { contactFlagMap, useQueueContacts } from '../hooks/useQueueContacts';
+import { fetchProfile } from '../../dashboard/api/dashboardApi';
 import { DepartureDialog } from '../components/DepartureDialog';
 import { Header } from '../components/Header';
 import { JoinForm } from '../components/JoinForm';
@@ -20,6 +23,14 @@ export function QueuePage() {
   const { snapshot, dataUpdatedAt, isLoading, error, connected, stale, writeSnapshot, refetch } =
     useQueueSnapshot();
   const actions = useQueueActions(writeSnapshot);
+  const contacts = useQueueContacts(access?.isAdmin === true || access?.approvalStatus === 'approved');
+  const contactMap = contactFlagMap(contacts.data);
+  const profile = useQuery({
+    queryKey: ['my-profile'],
+    queryFn: fetchProfile,
+    enabled: access?.isAdmin === true || access?.approvalStatus === 'approved',
+    refetchOnWindowFocus: true,
+  });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [firstHistory, setFirstHistory] = useState<{ current: string | null; previous: string | null }>({
     current: null,
@@ -73,6 +84,13 @@ export function QueuePage() {
         </p>
       ) : null}
 
+      {profile.data && !profile.data.phoneE164 ? (
+        <p className="banner phone-missing-banner" role="status">
+          გთხოვთ, დაამატოთ ტელეფონის ნომერი
+          <Link to="/profile">ტელეფონის ნომრის დამატება</Link>
+        </p>
+      ) : null}
+
       {turnNotice ? (
         <p className="banner turn-banner" role="status">
           {turnNotice}
@@ -88,9 +106,9 @@ export function QueuePage() {
 
       {snapshot ? (
         <div className="board">
-          <StatusCard snapshot={snapshot} nowMs={nowMs} fetchedAt={dataUpdatedAt} />
+          <StatusCard snapshot={snapshot} nowMs={nowMs} fetchedAt={dataUpdatedAt} contacts={contactMap} />
           <div className="queue-column">
-            <QueueList snapshot={snapshot} />
+            <QueueList snapshot={snapshot} contacts={contactMap} />
 
             {me ? (
               <p className="session-note">

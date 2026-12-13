@@ -6,6 +6,7 @@ export async function registerDriver(input: {
   lastName: string;
   vehiclePlate: string;
   email: string;
+  phone: string;
   password: string;
   captchaToken?: string;
 }): Promise<void> {
@@ -14,6 +15,7 @@ export async function registerDriver(input: {
     p_last_name: input.lastName,
     p_vehicle_plate: input.vehiclePlate,
     p_email: input.email,
+    p_phone: input.phone,
   });
   if (validationError) throw validationError;
 
@@ -28,6 +30,7 @@ export async function registerDriver(input: {
         first_name: input.firstName,
         last_name: input.lastName,
         vehicle_plate: input.vehiclePlate,
+        phone: input.phone,
       },
     },
   });

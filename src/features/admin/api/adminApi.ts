@@ -7,6 +7,7 @@ export type AdminUser = {
   lastName: string;
   email: string;
   vehiclePlate: string;
+  phoneE164: string | null;
   createdAt: string;
   approvalStatus: string;
   isAdmin: boolean;
@@ -61,6 +62,7 @@ export async function fetchAdminUsers(search: string, status: string): Promise<A
       lastName: asString(item.lastName),
       email: asString(item.email),
       vehiclePlate: asString(item.vehiclePlate),
+      phoneE164: typeof item.phoneE164 === 'string' ? item.phoneE164 : null,
       createdAt: asString(item.createdAt),
       approvalStatus: asString(item.approvalStatus),
       isAdmin: item.isAdmin === true,

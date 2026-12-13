@@ -13,6 +13,7 @@ import {
   validatePassword,
   validatePlate,
 } from '../../queue/lib/errors';
+import { normalizeGeorgianPhone, validateGeorgianPhone } from '../../queue/lib/phone';
 import { registerDriver } from '../api/authApi';
 import { fetchMyAccess } from '../api/accessApi';
 import { destinationAfterLogin } from '../access';
@@ -30,6 +31,7 @@ export function RegisterPage() {
   const [lastName, setLastName] = useState('');
   const [plate, setPlate] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -54,8 +56,9 @@ export function RegisterPage() {
     const lastError = validateName(lastName);
     const plateError = validatePlate(plate);
     const emailError = validateEmail(email);
+    const phoneError = validateGeorgianPhone(phone);
     const passwordError = validatePassword(password);
-    const localError = firstError ?? lastError ?? plateError ?? emailError ?? passwordError;
+    const localError = firstError ?? lastError ?? plateError ?? emailError ?? phoneError ?? passwordError;
     if (localError) {
       setError(localError);
       return;
@@ -72,6 +75,7 @@ export function RegisterPage() {
         lastName: lastName.trim(),
         vehiclePlate: normalizePlateInput(plate),
         email,
+        phone: normalizeGeorgianPhone(phone) ?? phone,
         password,
         captchaToken,
       });
@@ -131,6 +135,30 @@ export function RegisterPage() {
           onChange={(event) => setEmail(event.target.value)}
           required
         />
+        <label className="field" htmlFor="register-phone">
+          <span>ტელეფონის ნომერი</span>
+          <span className="phone-input">
+            <span className="phone-prefix" aria-hidden="true">
+              +995
+            </span>
+            <input
+              id="register-phone"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="5XX XX XX XX"
+              maxLength={20}
+              required
+            />
+          </span>
+        </label>
+        <p className="privacy-note">
+          თქვენი საკონტაქტო ნომერი ხელმისაწვდომი იქნება დამტკიცებული მომხმარებლებისთვის, სანამ აქტიურად
+          ელოდებით ან იტენებით. ნომერი ინახება +995 ფორმატში და შეიძლება შეიყვანოთ ქვეყნის კოდით ან მის გარეშე.
+        </p>
         <PasswordField
           id="register-password"
           label="პაროლი"

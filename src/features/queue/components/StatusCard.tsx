@@ -6,11 +6,13 @@ import {
   isNextCalendarDay,
   secondsBetween,
 } from '../lib/time';
+import { CallButton } from './CallButton';
 
 type StatusCardProps = {
   snapshot: QueueSnapshot;
   nowMs: number;
   fetchedAt: number;
+  contacts: Map<string, { hasPhone: boolean; isSelf: boolean }>;
 };
 
 function stateLabel(snapshot: QueueSnapshot, overdue: boolean): string {
@@ -34,7 +36,7 @@ function stateLabel(snapshot: QueueSnapshot, overdue: boolean): string {
   }
 }
 
-export function StatusCard({ snapshot, nowMs, fetchedAt }: StatusCardProps) {
+export function StatusCard({ snapshot, nowMs, fetchedAt, contacts }: StatusCardProps) {
   const serverNow = new Date(snapshot.serverNow).getTime() + Math.max(0, nowMs - fetchedAt);
   const active = snapshot.active;
   const nextDriver = snapshot.waiting[0];
@@ -59,7 +61,18 @@ export function StatusCard({ snapshot, nowMs, fetchedAt }: StatusCardProps) {
         {active ? (
           <>
             <h2 className="driver-name">
-              {active.firstName} {active.lastName}
+              <span className="driver-name-line">
+                <span>
+                  {active.firstName} {active.lastName}
+                </span>
+                <CallButton
+                  entryId={active.id}
+                  driverName={`${active.firstName} ${active.lastName}`}
+                  hasPhone={contacts.get(active.id)?.hasPhone === true}
+                  hidden={snapshot.me?.id === active.id || contacts.get(active.id)?.isSelf === true}
+                  tone="dark"
+                />
+              </span>
             </h2>
             <div className="time-grid">
               <div>

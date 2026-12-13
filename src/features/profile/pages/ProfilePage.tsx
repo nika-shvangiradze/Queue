@@ -18,19 +18,28 @@ import {
   fetchProfile,
   requestAccountDeletion,
   updateProfileName,
+  updateProfilePhone,
   updateProfilePlate,
 } from '../../dashboard/api/dashboardApi';
+import { normalizeGeorgianPhone, validateGeorgianPhone } from '../../queue/lib/phone';
 import { changeEmail, changePassword, signOutDriver } from '../../auth/api/authApi';
 import { supabase } from '../../../shared/lib/supabase';
 
 export function ProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const profile = useQuery({ queryKey: ['my-profile'], queryFn: fetchProfile });
+  const profile = useQuery({
+    queryKey: ['my-profile'],
+    queryFn: fetchProfile,
+    refetchOnWindowFocus: true,
+    refetchInterval: 10000,
+  });
   const [firstName, setFirstName] = useState<string | null>(null);
   const [lastName, setLastName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [plate, setPlate] = useState<string | null>(null);
+  const [phone, setPhone] = useState<string | null>(null);
+  const [phoneFormOpen, setPhoneFormOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [nextPassword, setNextPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -40,10 +49,14 @@ export function ProfilePage() {
   const shownLast = lastName ?? profile.data?.lastName ?? '';
   const shownEmail = email ?? profile.data?.email ?? '';
   const shownPlate = plate ?? profile.data?.vehiclePlate ?? '';
+  const savedPhone = profile.data?.phoneE164 ?? '';
+  const shownPhone = phone ?? savedPhone;
+  const missingPhone = Boolean(profile.data) && !savedPhone;
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['my-profile'] });
     await queryClient.invalidateQueries({ queryKey: ['my-dashboard'] });
+    await queryClient.invalidateQueries({ queryKey: ['queue-contact-flags'] });
   };
 
   const saveName = useMutation({
@@ -53,6 +66,14 @@ export function ProfilePage() {
   const savePlate = useMutation({
     mutationFn: () => updateProfilePlate(normalizePlateInput(shownPlate)),
     onSuccess: refresh,
+  });
+  const savePhone = useMutation({
+    mutationFn: () => updateProfilePhone(normalizeGeorgianPhone(shownPhone) ?? shownPhone),
+    onSuccess: async () => {
+      setPhone(null);
+      setPhoneFormOpen(false);
+      await refresh();
+    },
   });
 
   async function handleName(event: FormEvent<HTMLFormElement>) {
@@ -122,6 +143,22 @@ export function ProfilePage() {
     }
   }
 
+  async function handlePhone(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const phoneError = validateGeorgianPhone(shownPhone);
+    if (phoneError) {
+      setError(phoneError);
+      return;
+    }
+    setError(null);
+    try {
+      await savePhone.mutateAsync();
+      setMessage('ტელეფონის ნომერი შენახულია.');
+    } catch (caught) {
+      setError(messageFromError(caught));
+    }
+  }
+
   async function leave(allDevices: boolean) {
     setError(null);
     try {
@@ -166,11 +203,59 @@ export function ProfilePage() {
           </p>
           <p>{profile.data.email}</p>
           <p>ავტომობილი: {profile.data.vehiclePlate || 'არ არის მითითებული'}</p>
+          <p>ტელეფონი: {profile.data.phoneE164 || 'არ არის დამატებული'}</p>
           <p>ელფოსტა გამოიყენება მხოლოდ შესვლისთვის.</p>
           {!profile.data.profileComplete ? (
             <p className="banner" role="status">
               შეავსეთ სახელი, გვარი და ავტომობილის ნომერი, სანამ რიგში ჩადგებით.
             </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {profile.data ? (
+        <section className="profile-card contact-section" aria-labelledby="contact-heading">
+          <h3 id="contact-heading">საკონტაქტო ინფორმაცია</h3>
+          {missingPhone ? (
+            <p className="banner phone-missing-banner" role="status">
+              გთხოვთ, დაამატოთ ტელეფონის ნომერი
+            </p>
+          ) : null}
+          <p className="privacy-note">
+            თქვენი საკონტაქტო ნომერი ხელმისაწვდომი იქნება დამტკიცებული მომხმარებლებისთვის, სანამ აქტიურად
+            ელოდებით ან იტენებით.
+          </p>
+          {missingPhone && !phoneFormOpen ? (
+            <Button type="button" onClick={() => setPhoneFormOpen(true)}>
+              ტელეფონის ნომრის დამატება
+            </Button>
+          ) : null}
+          {!missingPhone || phoneFormOpen ? (
+            <form className="join-form" onSubmit={(event) => void handlePhone(event)}>
+              <label className="field" htmlFor="profile-phone">
+                <span>ტელეფონის ნომერი</span>
+                <span className="phone-input">
+                  <span className="phone-prefix" aria-hidden="true">
+                    +995
+                  </span>
+                  <input
+                    id="profile-phone"
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    inputMode="tel"
+                    value={shownPhone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="5XX XX XX XX"
+                    maxLength={20}
+                    required
+                  />
+                </span>
+              </label>
+              <Button type="submit" disabled={savePhone.isPending}>
+                {missingPhone ? 'ტელეფონის ნომრის შენახვა' : 'ტელეფონის ნომრის განახლება'}
+              </Button>
+            </form>
           ) : null}
         </section>
       ) : null}

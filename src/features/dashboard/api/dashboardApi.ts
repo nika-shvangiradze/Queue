@@ -57,6 +57,7 @@ export type DriverProfile = {
   email: string;
   emailConfirmed: boolean;
   vehiclePlate: string;
+  phoneE164: string | null;
   deletionRequestedAt: string | null;
   approvalStatus: string;
   profileComplete: boolean;
@@ -154,6 +155,7 @@ export function parseProfile(value: unknown): DriverProfile {
     email: asString(value.email) ?? '',
     emailConfirmed: value.emailConfirmed === true,
     vehiclePlate: asString(value.vehiclePlate) ?? '',
+    phoneE164: asString(value.phoneE164),
     deletionRequestedAt: asString(value.deletionRequestedAt),
     approvalStatus: asString(value.approvalStatus) ?? 'pending',
     profileComplete: value.profileComplete === true,
@@ -192,6 +194,14 @@ export async function updateProfileName(firstName: string, lastName: string): Pr
   const { data, error } = await supabase.rpc('update_my_name', {
     p_first_name: firstName,
     p_last_name: lastName,
+  });
+  if (error) throw error;
+  return parseProfile(data);
+}
+
+export async function updateProfilePhone(phone: string): Promise<DriverProfile> {
+  const { data, error } = await supabase.rpc('update_my_phone', {
+    p_phone: phone,
   });
   if (error) throw error;
   return parseProfile(data);

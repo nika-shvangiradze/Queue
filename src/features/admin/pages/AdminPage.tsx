@@ -19,6 +19,10 @@ import {
   fetchAdminUsers,
   type AdminHistoryItem,
 } from '../api/adminApi';
+import { CallButton } from '../../queue/components/CallButton';
+import { contactFlagMap, useQueueContacts } from '../../queue/hooks/useQueueContacts';
+import { fetchProfile } from '../../dashboard/api/dashboardApi';
+import { Link } from 'react-router-dom';
 
 const actionLabels: Record<string, string> = {
   remove_waiting: 'რიგიდან ამოღება',
@@ -75,6 +79,14 @@ export function AdminPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [targetPositions, setTargetPositions] = useState<Record<string, number>>({});
+
+  const contacts = useQueueContacts(true);
+  const contactMap = contactFlagMap(contacts.data);
+  const profile = useQuery({
+    queryKey: ['my-profile'],
+    queryFn: fetchProfile,
+    refetchOnWindowFocus: true,
+  });
 
   const dashboard = useQuery({
     queryKey: ['admin-dashboard'],
@@ -191,6 +203,12 @@ export function AdminPage() {
       <Header />
       <AppNav />
       <h2>ადმინისტრირება</h2>
+      {profile.data && !profile.data.phoneE164 ? (
+        <p className="banner phone-missing-banner" role="status">
+          გთხოვთ, დაამატოთ ტელეფონის ნომერი
+          <Link to="/profile">ტელეფონის ნომრის დამატება</Link>
+        </p>
+      ) : null}
       <p className="privacy-note">დატენვის რიგის და ანგარიშების მართვა</p>
 
       <div className="admin-tabs" role="tablist" aria-label="ადმინისტრირების განყოფილებები">
@@ -296,6 +314,7 @@ export function AdminPage() {
                   </strong>
                   <p>{user.email}</p>
                   <p>ნომერი: {user.vehiclePlate || 'არ არის მითითებული'}</p>
+                  <p>ტელეფონი: {user.phoneE164 || 'არ არის დამატებული'}</p>
                   <p>
                     რეგისტრაცია: {formatDateLabel(user.createdAt)}, {formatTime(user.createdAt)}
                   </p>
@@ -425,7 +444,15 @@ export function AdminPage() {
           {dashboard.data.active ? (
             <div className="admin-row">
               <div>
-                <strong>{dashboard.data.active.displayName}</strong>
+                <strong className="driver-name-line">
+                  <span>{dashboard.data.active.displayName}</span>
+                  <CallButton
+                    entryId={dashboard.data.active.id}
+                    driverName={dashboard.data.active.displayName}
+                    hasPhone={contactMap.get(dashboard.data.active.id)?.hasPhone === true}
+                    hidden={dashboard.data.active.isSelf}
+                  />
+                </strong>
                 <p>
                   დაწყება {formatTime(dashboard.data.active.chargingStartedAt)}, გაყვანა{' '}
                   {formatTime(dashboard.data.active.plannedDepartureAt)}
@@ -465,6 +492,12 @@ export function AdminPage() {
                         </span>
                         {entry.displayName}
                         {entry.isSelf ? ' (თქვენ)' : ''}
+                        <CallButton
+                          entryId={entry.id}
+                          driverName={entry.displayName}
+                          hasPhone={contactMap.get(entry.id)?.hasPhone === true}
+                          hidden={entry.isSelf}
+                        />
                       </strong>
                       <p>მიმდინარე პოზიცია: {entry.position}</p>
                       <p>

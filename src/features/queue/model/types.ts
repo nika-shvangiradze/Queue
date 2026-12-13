@@ -49,6 +49,7 @@ export type AdminActiveSession = {
   chargingStartedAt: string;
   plannedDepartureAt: string;
   status: string;
+  isSelf: boolean;
 };
 
 export type AdminAuditEntry = {
@@ -198,7 +199,7 @@ function parseAdminActive(value: unknown): AdminActiveSession | null {
   const plannedDepartureAt = asString(value.plannedDepartureAt);
   const status = asString(value.status);
   if (!id || !displayName || !chargingStartedAt || !plannedDepartureAt || !status) return null;
-  return { id, displayName, chargingStartedAt, plannedDepartureAt, status };
+  return { id, displayName, chargingStartedAt, plannedDepartureAt, status, isSelf: value.isSelf === true };
 }
 
 function parseAudit(value: unknown): AdminAuditEntry | null {

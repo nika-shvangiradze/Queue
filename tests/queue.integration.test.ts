@@ -52,6 +52,7 @@ async function registeredDriver(label: string): Promise<SupabaseClient<Database>
         first_name: 'ნინო',
         last_name: 'ბერიძე',
         vehicle_plate: plate,
+        phone: '555123456',
       },
     },
   });
@@ -175,6 +176,7 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
       p_last_name: 'ბერიძე',
       p_vehicle_plate: 'AA123BB',
       p_email: 'driver@example.com',
+      p_phone: '555123456',
     });
     expect(invalid.error?.message).toContain('INVALID_NAME');
 
@@ -183,8 +185,27 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
       p_last_name: 'ბერიძე',
       p_vehicle_plate: '12',
       p_email: 'driver@example.com',
+      p_phone: '555123456',
     });
     expect(badPlate.error?.message).toContain('INVALID_PLATE');
+
+    const badPhone = await anon.rpc('validate_registration_input', {
+      p_first_name: 'ნინო',
+      p_last_name: 'ბერიძე',
+      p_vehicle_plate: 'AA123BB',
+      p_email: 'driver@example.com',
+      p_phone: '12345',
+    });
+    expect(badPhone.error?.message).toContain('INVALID_PHONE');
+
+    const localPhone = await anon.rpc('validate_registration_input', {
+      p_first_name: 'ნინო',
+      p_last_name: 'ბერიძე',
+      p_vehicle_plate: `Z${Date.now().toString().slice(-5)}Q`.slice(0, 8),
+      p_email: 'driver@example.com',
+      p_phone: '+995 555 12 34 56',
+    });
+    expect(localPhone.error).toBeNull();
   });
 
   it('keeps a newly registered account pending and rejects queue joins', async () => {
@@ -279,7 +300,7 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
       email: `queue.plate.a.${stamp}@example.com`,
       password: 'TestPass123',
       options: {
-        data: { first_name: 'ანა', last_name: 'გელაშვილი', vehicle_plate: plate },
+        data: { first_name: 'ანა', last_name: 'გელაშვილი', vehicle_plate: plate, phone: '555123456' },
       },
     });
     if (createdFirst.error) {
@@ -293,7 +314,7 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
       email: `queue.plate.b.${stamp}@example.com`,
       password: 'TestPass123',
       options: {
-        data: { first_name: 'ლევან', last_name: 'კაპანაძე', vehicle_plate: plate.toLowerCase() },
+        data: { first_name: 'ლევან', last_name: 'კაპანაძე', vehicle_plate: plate.toLowerCase(), phone: '555123456' },
       },
     });
     expect(duplicate.error).not.toBeNull();
