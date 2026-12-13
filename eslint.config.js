@@ -25,9 +25,15 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'e2e/**/*.ts', 'playwright.config.ts', 'vitest.config.ts'],
+    files: [
+      'scripts/**/*.mjs',
+      'artifacts/**/*.mjs',
+      'e2e/**/*.ts',
+      'playwright.config.ts',
+      'vitest.config.ts',
+    ],
     languageOptions: {
-      globals: globals.node,
+      globals: { ...globals.node, ...globals.browser },
     },
   },
   prettier,

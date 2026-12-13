@@ -46,12 +46,76 @@ export async function fetchOwnSession(): Promise<OwnSession | null> {
   return parseOwnSession(data);
 }
 
-export async function joinQueue(requestId: string): Promise<QueueSnapshot> {
-  const { data, error } = await supabase.rpc('join_queue', {
+export async function joinQueue(requestId: string, estimatedDurationMinutes: number): Promise<QueueSnapshot> {
+  const { data, error } = await supabase.rpc('join_queue_with_estimated_duration', {
+    p_request_id: requestId,
+    p_estimated_duration_minutes: estimatedDurationMinutes,
+  });
+  if (error) throw error;
+  return parseQueueSnapshot(data);
+}
+
+export async function updateEstimatedDuration(
+  estimatedDurationMinutes: number,
+  requestId: string,
+): Promise<QueueSnapshot> {
+  const { data, error } = await supabase.rpc('update_estimated_duration', {
+    p_estimated_duration_minutes: estimatedDurationMinutes,
     p_request_id: requestId,
   });
   if (error) throw error;
   return parseQueueSnapshot(data);
+}
+
+export type ForecastContext = {
+  serverNow: string;
+  reservations: Array<{
+    id: string;
+    startAt: string;
+    endAt: string;
+    holdStart: string;
+    holdEnd: string;
+    status: string;
+    ownerEntryId: string | null;
+  }>;
+};
+
+export async function fetchQueueForecastContext(): Promise<ForecastContext> {
+  const { data, error } = await supabase.rpc('get_queue_forecast_context');
+  if (error) throw error;
+  if (!data || typeof data !== 'object') throw new Error('SNAPSHOT_INVALID');
+  const record = data as { serverNow?: unknown; reservations?: unknown };
+  const reservations = Array.isArray(record.reservations)
+    ? record.reservations.flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const row = item as Record<string, unknown>;
+        if (
+          typeof row.id !== 'string' ||
+          typeof row.startAt !== 'string' ||
+          typeof row.endAt !== 'string' ||
+          typeof row.holdStart !== 'string' ||
+          typeof row.holdEnd !== 'string' ||
+          typeof row.status !== 'string'
+        ) {
+          return [];
+        }
+        return [
+          {
+            id: row.id,
+            startAt: row.startAt,
+            endAt: row.endAt,
+            holdStart: row.holdStart,
+            holdEnd: row.holdEnd,
+            status: row.status,
+            ownerEntryId: typeof row.ownerEntryId === 'string' ? row.ownerEntryId : null,
+          },
+        ];
+      })
+    : [];
+  return {
+    serverNow: typeof record.serverNow === 'string' ? record.serverNow : new Date().toISOString(),
+    reservations,
+  };
 }
 
 export async function startCharging(

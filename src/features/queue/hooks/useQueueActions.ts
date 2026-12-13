@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { finishCharging, joinQueue, leaveQueue, startCharging } from '../api/queueApi';
+import { finishCharging, joinQueue, leaveQueue, startCharging, updateEstimatedDuration } from '../api/queueApi';
 import { messageFromError } from '../lib/errors';
-import { queueQueryKey } from './useQueueSnapshot';
+import { markLocalSync } from '../../../shared/lib/localSync';
 import type { QueueSnapshot } from '../model/types';
 
 export function useQueueActions(onSnapshot: (snapshot: QueueSnapshot) => void) {
@@ -9,11 +9,21 @@ export function useQueueActions(onSnapshot: (snapshot: QueueSnapshot) => void) {
 
   const settle = async (snapshot: QueueSnapshot) => {
     onSnapshot(snapshot);
-    await queryClient.invalidateQueries({ queryKey: queueQueryKey });
+    markLocalSync('queue');
+    markLocalSync('contacts');
+    markLocalSync('reservations');
+    await queryClient.invalidateQueries({ queryKey: ['queue-contact-flags'] });
+    await queryClient.invalidateQueries({ queryKey: ['reservations'] });
   };
 
   const join = useMutation({
-    mutationFn: () => joinQueue(crypto.randomUUID()),
+    mutationFn: (estimatedDurationMinutes: number) => joinQueue(crypto.randomUUID(), estimatedDurationMinutes),
+    onSuccess: settle,
+  });
+
+  const updateDuration = useMutation({
+    mutationFn: (estimatedDurationMinutes: number) =>
+      updateEstimatedDuration(estimatedDurationMinutes, crypto.randomUUID()),
     onSuccess: settle,
   });
 
@@ -32,14 +42,15 @@ export function useQueueActions(onSnapshot: (snapshot: QueueSnapshot) => void) {
     onSuccess: settle,
   });
 
-  const pending = join.isPending || start.isPending || finish.isPending || leave.isPending;
-  const error = join.error ?? start.error ?? finish.error ?? leave.error;
+  const pending = join.isPending || start.isPending || finish.isPending || leave.isPending || updateDuration.isPending;
+  const error = join.error ?? start.error ?? finish.error ?? leave.error ?? updateDuration.error;
 
   return {
     join,
     start,
     finish,
     leave,
+    updateDuration,
     pending,
     errorMessage: error ? messageFromError(error) : null,
   };

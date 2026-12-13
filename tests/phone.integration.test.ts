@@ -1,23 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Database } from '../src/types/database';
+import { loadLocalTestEnv } from './localEnv';
 
-function loadEnvFile(path: string) {
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const index = trimmed.indexOf('=');
-    if (index === -1) continue;
-    const key = trimmed.slice(0, index);
-    const value = trimmed.slice(index + 1);
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
-
-loadEnvFile(resolve('.env.local'));
+loadLocalTestEnv();
 
 const url = process.env.VITE_SUPABASE_URL ?? '';
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';

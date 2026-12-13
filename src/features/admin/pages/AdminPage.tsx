@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { markLocalSync, scheduleSkippedRefresh, shouldSkipRealtime } from '../../../shared/lib/localSync';
 import { supabase } from '../../../shared/lib/supabase';
 import { Header } from '../../queue/components/Header';
 import { AppNav } from '../../../shared/ui/AppNav';
@@ -12,6 +13,7 @@ import {
   adminPurgeHistory,
   adminRemoveWaiting,
   adminReorderWaiting,
+  adminUpdateEstimatedDuration,
   adminSetAccountStatus,
   adminTerminateCharging,
   fetchAdminDashboard,
@@ -23,6 +25,7 @@ import { CallButton } from '../../queue/components/CallButton';
 import { contactFlagMap, useQueueContacts } from '../../queue/hooks/useQueueContacts';
 import { fetchProfile } from '../../dashboard/api/dashboardApi';
 import { Link } from 'react-router-dom';
+import { AdminReservations } from '../../reservations/components/AdminReservations';
 
 const actionLabels: Record<string, string> = {
   remove_waiting: 'რიგიდან ამოღება',
@@ -50,7 +53,7 @@ const chargerLabels: Record<string, string> = {
   overdue: 'გაყვანის დრო გასულია',
 };
 
-type Section = 'overview' | 'users' | 'queue';
+type Section = 'overview' | 'users' | 'queue' | 'reservations';
 
 type PendingAction = {
   title: string;
@@ -70,6 +73,7 @@ export function AdminPage() {
   const { refreshAccess } = useAuth();
   const [section, setSection] = useState<Section>('overview');
   const [search, setSearch] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [status, setStatus] = useState('');
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [history, setHistory] = useState<AdminHistoryItem[]>([]);
@@ -79,32 +83,43 @@ export function AdminPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [targetPositions, setTargetPositions] = useState<Record<string, number>>({});
+  const [durationEdits, setDurationEdits] = useState<Record<string, number>>({});
 
   const contacts = useQueueContacts(true);
   const contactMap = contactFlagMap(contacts.data);
   const profile = useQuery({
     queryKey: ['my-profile'],
     queryFn: fetchProfile,
-    refetchOnWindowFocus: true,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
   });
 
   const dashboard = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: fetchAdminDashboard,
     retry: false,
-    refetchInterval: 8000,
+    staleTime: 15_000,
+    refetchOnWindowFocus: false,
   });
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchQuery(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const users = useQuery({
-    queryKey: ['admin-users', search, status],
-    queryFn: () => fetchAdminUsers(search, status),
+    queryKey: ['admin-users', searchQuery, status],
+    queryFn: () => fetchAdminUsers(searchQuery, status),
     enabled: section === 'users',
   });
 
   const refresh = async () => {
+    markLocalSync('queue');
+    markLocalSync('contacts');
     await queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
     await queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     await queryClient.invalidateQueries({ queryKey: ['queue-snapshot'] });
+    await queryClient.invalidateQueries({ queryKey: ['queue-contact-flags'] });
     await refreshAccess();
   };
 
@@ -112,8 +127,19 @@ export function AdminPage() {
     const channel = supabase
       .channel('admin-queue-public-changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'queue_public' }, () => {
+        if (shouldSkipRealtime('queue')) {
+          scheduleSkippedRefresh(() => {
+            void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+            void queryClient.invalidateQueries({ queryKey: ['queue-snapshot'] });
+            void queryClient.invalidateQueries({ queryKey: ['queue-contact-flags'] });
+          });
+          return;
+        }
         void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
         void queryClient.invalidateQueries({ queryKey: ['queue-snapshot'] });
+        if (!shouldSkipRealtime('contacts')) {
+          void queryClient.invalidateQueries({ queryKey: ['queue-contact-flags'] });
+        }
       })
       .subscribe();
 
@@ -221,6 +247,9 @@ export function AdminPage() {
         </button>
         <button type="button" className={section === 'queue' ? 'active' : ''} onClick={() => setSection('queue')}>
           რიგის მართვა
+        </button>
+        <button type="button" className={section === 'reservations' ? 'active' : ''} onClick={() => setSection('reservations')}>
+          ჯავშნების მართვა
         </button>
       </div>
 
@@ -420,6 +449,8 @@ export function AdminPage() {
         </section>
       ) : null}
 
+      {section === 'reservations' ? <AdminReservations /> : null}
+
       {section === 'queue' && dashboard.data ? (
         <section className="admin-panel">
           <div className="admin-toolbar">
@@ -549,6 +580,46 @@ export function AdminPage() {
                       >
                         გადატანა
                       </Button>
+                      <div className="admin-duration">
+                        <label className="queue-position-field" htmlFor={`duration-${entry.id}`}>
+                          <span>სავარაუდო ხანგრძლივობა</span>
+                          <select
+                            id={`duration-${entry.id}`}
+                            value={durationEdits[entry.id] ?? entry.estimatedDurationMinutes ?? 60}
+                            onChange={(event) =>
+                              setDurationEdits((current) => ({
+                                ...current,
+                                [entry.id]: Number(event.target.value),
+                              }))
+                            }
+                          >
+                            {Array.from({ length: 72 }, (_, index) => (index + 1) * 15).map((minutes) => (
+                              <option key={minutes} value={minutes}>
+                                {minutes} წთ
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <Button
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            setConfirm({
+                              title: 'შევცვალოთ სავარაუდო ხანგრძლივობა?',
+                              requireReason: true,
+                              run: async (why) => {
+                                await adminUpdateEstimatedDuration(
+                                  entry.id,
+                                  durationEdits[entry.id] ?? entry.estimatedDurationMinutes ?? 60,
+                                  why,
+                                );
+                              },
+                            })
+                          }
+                        >
+                          ხანგრძლივობის შეცვლა
+                        </Button>
+                      </div>
                       <Button
                         variant="danger"
                         disabled={removeWaiting.isPending}

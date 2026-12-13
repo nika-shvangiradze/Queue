@@ -1,23 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Database } from '../src/types/database';
+import { loadLocalTestEnv } from './localEnv';
 
-function loadEnvFile(path: string) {
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const index = trimmed.indexOf('=');
-    if (index === -1) continue;
-    const key = trimmed.slice(0, index);
-    const value = trimmed.slice(index + 1);
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
-
-loadEnvFile(resolve('.env.local'));
+loadLocalTestEnv();
 
 const url = process.env.VITE_SUPABASE_URL ?? '';
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
@@ -146,7 +132,7 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
 
   it('rejects unauthenticated joins, private reads, and private statistics', async () => {
     const anon = client();
-    const join = await anon.rpc('join_queue', {});
+    const join = await anon.rpc('join_queue_with_estimated_duration', {});
     expect(join.error).not.toBeNull();
 
     const dashboard = await anon.rpc('get_my_dashboard', {});
@@ -218,8 +204,8 @@ describe.skipIf(!configured)('queue RPC authorization and integrity', () => {
     expect((access.data as { isAdmin: boolean }).isAdmin).toBe(false);
 
     const [a, b] = await Promise.all([
-      first.rpc('join_queue', { p_request_id: crypto.randomUUID() }),
-      first.rpc('join_queue', { p_request_id: crypto.randomUUID() }),
+      first.rpc('join_queue_with_estimated_duration', { p_request_id: crypto.randomUUID(), p_estimated_duration_minutes: 60 }),
+      first.rpc('join_queue_with_estimated_duration', { p_request_id: crypto.randomUUID(), p_estimated_duration_minutes: 60 }),
     ]);
     expect(a.error?.message).toContain('ACCOUNT_PENDING');
     expect(b.error?.message).toContain('ACCOUNT_PENDING');

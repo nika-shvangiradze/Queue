@@ -37,6 +37,15 @@ function asNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+export async function adminUpdateEstimatedDuration(entryId: string, minutes: number, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_update_estimated_duration', {
+    p_entry_id: entryId,
+    p_estimated_duration_minutes: minutes,
+    p_reason: reason,
+  });
+  if (error) throw error;
+}
+
 export async function fetchAdminDashboard(): Promise<AdminDashboard> {
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData.session) {

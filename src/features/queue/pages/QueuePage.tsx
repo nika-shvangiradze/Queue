@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AppNav } from '../../../shared/ui/AppNav';
@@ -6,7 +6,6 @@ import { useAuth } from '../../auth/useAuth';
 import { Button } from '../../../shared/ui/Button';
 import { isSupabaseConfigured } from '../../../shared/lib/supabase';
 import { messageFromError } from '../lib/errors';
-import { useNow } from '../hooks/useNow';
 import { useQueueActions } from '../hooks/useQueueActions';
 import { useQueueSnapshot } from '../hooks/useQueueSnapshot';
 import { contactFlagMap, useQueueContacts } from '../hooks/useQueueContacts';
@@ -16,22 +15,73 @@ import { Header } from '../components/Header';
 import { JoinForm } from '../components/JoinForm';
 import { QueueList } from '../components/QueueList';
 import { StatusCard } from '../components/StatusCard';
+import { fetchAllowedEndTime, fetchNextReservation } from '../../reservations/api/reservationApi';
+import { reservationQueryKey, useReservationSync } from '../../reservations/hooks/useReservationSync';
+import { fetchQueueForecastContext } from '../api/queueApi';
+import { forecastQueue } from '../lib/forecast';
+import { useNow } from '../hooks/useNow';
 
 export function QueuePage() {
-  const nowMs = useNow();
   const { isRegistered, access } = useAuth();
+  useReservationSync();
+  const nowMs = useNow(30_000);
   const { snapshot, dataUpdatedAt, isLoading, error, connected, stale, writeSnapshot, refetch } =
     useQueueSnapshot();
   const actions = useQueueActions(writeSnapshot);
-  const contacts = useQueueContacts(access?.isAdmin === true || access?.approvalStatus === 'approved');
+  const membershipKey = useMemo(() => {
+    if (!snapshot) return '';
+    return [snapshot.active?.id ?? '', ...snapshot.waiting.map((item) => item.id)].join(',');
+  }, [snapshot]);
+  const approved = access?.isAdmin === true || access?.approvalStatus === 'approved';
+  const contacts = useQueueContacts(approved, membershipKey);
   const contactMap = contactFlagMap(contacts.data);
   const profile = useQuery({
     queryKey: ['my-profile'],
     queryFn: fetchProfile,
-    enabled: access?.isAdmin === true || access?.approvalStatus === 'approved',
-    refetchOnWindowFocus: true,
+    enabled: approved,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
   });
   const [dialogOpen, setDialogOpen] = useState(false);
+  const allowedEnd = useQuery({
+    queryKey: [...reservationQueryKey, 'allowed-end'],
+    queryFn: fetchAllowedEndTime,
+    enabled: approved && dialogOpen,
+    staleTime: 10_000,
+    refetchOnWindowFocus: false,
+  });
+  const forecastContext = useQuery({
+    queryKey: [...reservationQueryKey, 'forecast-context'],
+    queryFn: fetchQueueForecastContext,
+    enabled: approved,
+    staleTime: 15_000,
+    refetchOnWindowFocus: false,
+  });
+  const forecast = useMemo(() => {
+    if (!snapshot) return null;
+    const elapsed = Math.max(0, nowMs - dataUpdatedAt);
+    const effectiveNow = new Date(new Date(snapshot.serverNow).getTime() + elapsed).toISOString();
+    return forecastQueue({
+      serverNow: effectiveNow,
+      active: snapshot.active
+        ? { id: snapshot.active.id, plannedDepartureAt: snapshot.active.plannedDepartureAt }
+        : null,
+      waiting: snapshot.waiting.map((item) => ({
+        id: item.id,
+        position: item.position,
+        estimatedDurationMinutes: item.estimatedDurationMinutes,
+      })),
+      reservations: forecastContext.data?.reservations ?? [],
+    });
+  }, [snapshot, forecastContext.data, nowMs, dataUpdatedAt]);
+  const nextReservation = useQuery({
+    queryKey: [...reservationQueryKey, 'next'],
+    queryFn: fetchNextReservation,
+    enabled: approved,
+    staleTime: 15_000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
   const [firstHistory, setFirstHistory] = useState<{ current: string | null; previous: string | null }>({
     current: null,
     previous: null,
@@ -67,7 +117,6 @@ export function QueuePage() {
 
   const me = snapshot?.me;
   const isFirst = me?.status === 'waiting' && me.position === 1 && snapshot?.active === null;
-  const approved = access?.approvalStatus === 'approved';
   const canJoin = !me && approved && access?.profileComplete === true;
 
   return (
@@ -106,9 +155,21 @@ export function QueuePage() {
 
       {snapshot ? (
         <div className="board">
-          <StatusCard snapshot={snapshot} nowMs={nowMs} fetchedAt={dataUpdatedAt} contacts={contactMap} />
+          <StatusCard snapshot={snapshot} fetchedAt={dataUpdatedAt} contacts={contactMap} />
           <div className="queue-column">
-            <QueueList snapshot={snapshot} contacts={contactMap} />
+            <QueueList
+              snapshot={snapshot}
+              contacts={contactMap}
+              forecast={forecast}
+              pending={actions.pending}
+              onUpdateDuration={
+                me?.status === 'waiting'
+                  ? async (minutes) => {
+                      await actions.updateDuration.mutateAsync(minutes);
+                    }
+                  : undefined
+              }
+            />
 
             {me ? (
               <p className="session-note">
@@ -118,7 +179,7 @@ export function QueuePage() {
               </p>
             ) : null}
 
-            {isFirst ? (
+            {isFirst && nextReservation.data?.windowActive !== true ? (
               <Button
                 className="primary-action"
                 disabled={actions.pending}
@@ -161,8 +222,8 @@ export function QueuePage() {
             {canJoin && isRegistered ? (
               <JoinForm
                 pending={actions.pending}
-                onJoin={async () => {
-                  await actions.join.mutateAsync();
+                onJoin={async (minutes) => {
+                  await actions.join.mutateAsync(minutes);
                 }}
               />
             ) : null}
@@ -179,6 +240,7 @@ export function QueuePage() {
       {dialogOpen ? (
         <DepartureDialog
           pending={actions.pending}
+          latestAllowedDeparture={allowedEnd.data?.latestAllowedDeparture ?? null}
           onCancel={() => setDialogOpen(false)}
           onConfirm={async (iso) => {
             await actions.start.mutateAsync(iso);

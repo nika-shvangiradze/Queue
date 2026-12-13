@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatCalendarDate,
+  formatChartDate,
+  formatDateKeyLabel,
   formatDeparture,
   formatDuration,
+  formatReservationSpan,
   formatTime,
   initials,
   resolvePlannedDeparture,
@@ -10,6 +14,23 @@ import {
 describe('Tbilisi time formatting', () => {
   it('formats timestamps in 24-hour Asia/Tbilisi time', () => {
     expect(formatTime('2026-12-12T14:10:00.000Z')).toBe('18:10');
+    expect(formatTime('2026-12-12T20:00:00.000Z')).toBe('00:00');
+    expect(formatTime('2026-12-12T09:00:00.000Z')).toBe('13:00');
+    expect(formatTime('2026-12-12T17:00:00.000Z')).toBe('21:00');
+  });
+
+  it('formats calendar dates in readable Georgian instead of ISO', () => {
+    expect(formatDateKeyLabel('2026-12-13')).toContain('13');
+    expect(formatDateKeyLabel('2026-12-13')).toContain('დეკემბერი');
+    expect(formatDateKeyLabel('2026-12-13')).toContain('2026');
+    expect(formatDateKeyLabel('2026-12-13')).not.toContain('2026-12-13');
+    expect(formatCalendarDate('2026-12-13T08:00:00.000Z')).toContain('დეკემბერი');
+    expect(formatChartDate('2026-12-13')).toContain('დეკემბერი');
+  });
+
+  it('marks overnight reservation spans as belonging to the next day', () => {
+    expect(formatReservationSpan('2026-12-16T09:00:00.000Z', '2026-12-16T17:00:00.000Z')).toBe('13:00 – 21:00');
+    expect(formatReservationSpan('2026-12-16T18:00:00.000Z', '2026-12-16T22:00:00.000Z')).toContain('მომდევნო დღე');
   });
 
   it('shows the next-day date when departure crosses midnight', () => {

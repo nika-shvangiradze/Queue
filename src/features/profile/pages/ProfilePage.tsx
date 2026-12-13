@@ -24,6 +24,7 @@ import {
 import { normalizeGeorgianPhone, validateGeorgianPhone } from '../../queue/lib/phone';
 import { changeEmail, changePassword, signOutDriver } from '../../auth/api/authApi';
 import { supabase } from '../../../shared/lib/supabase';
+import { MyReservationCard } from '../../reservations/components/MyReservationCard';
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -31,8 +32,8 @@ export function ProfilePage() {
   const profile = useQuery({
     queryKey: ['my-profile'],
     queryFn: fetchProfile,
-    refetchOnWindowFocus: true,
-    refetchInterval: 10000,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
   });
   const [firstName, setFirstName] = useState<string | null>(null);
   const [lastName, setLastName] = useState<string | null>(null);
@@ -189,6 +190,7 @@ export function ProfilePage() {
       <Header />
       <AppNav />
       <h2>პროფილი</h2>
+      <MyReservationCard />
       {profile.isLoading ? <p className="loading-state">იტვირთება...</p> : null}
       {profile.error ? (
         <p className="form-error" role="alert">

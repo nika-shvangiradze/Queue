@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../shared/lib/supabase';
@@ -17,6 +17,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [accessError, setAccessError] = useState<string | null>(null);
   const [accessFor, setAccessFor] = useState<string | null>(null);
   const [hasLegacySession, setHasLegacySession] = useState<boolean | null>(null);
+  const accessInflight = useRef<Promise<AccountAccess | null> | null>(null);
+  const accessDirty = useRef(false);
+  const lastAccessAt = useRef(0);
+  const accessChannelReady = useRef(false);
 
   const refreshLegacySession = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
@@ -42,46 +46,82 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshAccess = useCallback(async () => {
-    const { data } = await supabase.auth.getSession();
-    const current = data.session;
-    if (!current || current.user.is_anonymous) {
-      setAccess(null);
-      setAccessError(null);
-      setAccessFor(current?.user.id ?? null);
-      setAccessReady(true);
-      return null;
+    if (accessInflight.current) {
+      accessDirty.current = true;
+      return accessInflight.current;
     }
+
+    const run = (async () => {
+      let result: AccountAccess | null;
+      do {
+        accessDirty.current = false;
+        const { data } = await supabase.auth.getSession();
+        const current = data.session;
+        if (!current || current.user.is_anonymous) {
+          setAccess(null);
+          setAccessError(null);
+          setAccessFor(current?.user.id ?? null);
+          setAccessReady(true);
+          result = null;
+          continue;
+        }
+        try {
+          const next = await fetchMyAccess();
+          setAccess((previous) => {
+            if (
+              previous &&
+              previous.approvalStatus === next.approvalStatus &&
+              previous.isAdmin === next.isAdmin &&
+              previous.profileComplete === next.profileComplete &&
+              previous.firstName === next.firstName &&
+              previous.lastName === next.lastName &&
+              previous.vehiclePlate === next.vehiclePlate &&
+              previous.pendingApprovals === next.pendingApprovals
+            ) {
+              return previous;
+            }
+            return next;
+          });
+          setAccessError(null);
+          setAccessFor(current.user.id);
+          setAccessReady(true);
+          lastAccessAt.current = Date.now();
+          if (!next.isAdmin && next.approvalStatus !== 'approved') {
+            queryClient.removeQueries({ queryKey: ['queue-snapshot'] });
+            queryClient.removeQueries({ queryKey: ['my-dashboard'] });
+            queryClient.removeQueries({ queryKey: ['my-history'] });
+          }
+          result = next;
+        } catch (error) {
+          const raw =
+            typeof error === 'object' && error !== null && 'message' in error
+              ? String((error as { message: unknown }).message)
+              : String(error ?? '');
+          if (raw.includes('NOT_AUTHENTICATED') || raw.includes('PROFILE_REQUIRED') || raw.includes('REGISTERED_ACCOUNT_REQUIRED')) {
+            await supabase.auth.signOut({ scope: 'local' });
+            setSession(null);
+            setAccess(null);
+            setAccessError(null);
+            setAccessFor(null);
+            setAccessReady(true);
+            queryClient.clear();
+            result = null;
+          } else {
+            setAccessError(messageFromError(error));
+            setAccessFor(current.user.id);
+            setAccessReady(true);
+            result = null;
+          }
+        }
+      } while (accessDirty.current);
+      return result;
+    })();
+
+    accessInflight.current = run;
     try {
-      const next = await fetchMyAccess();
-      setAccess(next);
-      setAccessError(null);
-      setAccessFor(current.user.id);
-      setAccessReady(true);
-      if (!next.isAdmin && next.approvalStatus !== 'approved') {
-        queryClient.removeQueries({ queryKey: ['queue-snapshot'] });
-        queryClient.removeQueries({ queryKey: ['my-dashboard'] });
-        queryClient.removeQueries({ queryKey: ['my-history'] });
-      }
-      return next;
-    } catch (error) {
-      const raw =
-        typeof error === 'object' && error !== null && 'message' in error
-          ? String((error as { message: unknown }).message)
-          : String(error ?? '');
-      if (raw.includes('NOT_AUTHENTICATED') || raw.includes('PROFILE_REQUIRED') || raw.includes('REGISTERED_ACCOUNT_REQUIRED')) {
-        await supabase.auth.signOut({ scope: 'local' });
-        setSession(null);
-        setAccess(null);
-        setAccessError(null);
-        setAccessFor(null);
-        setAccessReady(true);
-        queryClient.clear();
-        return null;
-      }
-      setAccessError(messageFromError(error));
-      setAccessFor(current.user.id);
-      setAccessReady(true);
-      return null;
+      return await run;
+    } finally {
+      accessInflight.current = null;
     }
   }, [queryClient]);
 
@@ -118,8 +158,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (active) setReady(true);
     });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
+      if (event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+        setReady(true);
+        return;
+      }
       setAccessReady(false);
       if (!next) {
         setAccess(null);
@@ -161,23 +205,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           void refreshAccess();
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        accessChannelReady.current = status === 'SUBSCRIBED';
+      });
 
-    const refresh = () => {
+    let hidden = document.visibilityState === 'hidden';
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hidden = true;
+        return;
+      }
+      if (!hidden) return;
+      hidden = false;
+      if (Date.now() - lastAccessAt.current > 60_000) {
+        void refreshAccess();
+      }
+    };
+    const onOnline = () => {
       void refreshAccess();
     };
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') refresh();
+
+    let delay = 15000;
+    let fallbackTimer = 0;
+    let cancelled = false;
+    const scheduleFallback = () => {
+      fallbackTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        if (!accessChannelReady.current) {
+          void refreshAccess();
+          delay = Math.min(delay * 2, 60000);
+        } else {
+          delay = 15000;
+        }
+        scheduleFallback();
+      }, delay);
     };
-    const timer = window.setInterval(refresh, 8000);
+    scheduleFallback();
 
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('online', refresh);
+    window.addEventListener('online', onOnline);
 
     return () => {
-      window.clearInterval(timer);
+      cancelled = true;
+      window.clearTimeout(fallbackTimer);
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('online', refresh);
+      window.removeEventListener('online', onOnline);
       void supabase.removeChannel(channel);
     };
   }, [refreshAccess, session?.user.id, session?.user.is_anonymous]);

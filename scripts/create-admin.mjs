@@ -21,6 +21,13 @@ loadEnvFile(resolve('.env'));
 
 const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
 const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (url) {
+  const host = new URL(url).hostname;
+  if (host !== '127.0.0.1' && host !== 'localhost') {
+    console.error('create-admin refuses to write to a non-local database.');
+    process.exit(1);
+  }
+}
 const email = process.env.ADMIN_EMAIL;
 const password = process.env.ADMIN_PASSWORD;
 

@@ -4,9 +4,8 @@ import { Header } from '../../queue/components/Header';
 import { AppNav } from '../../../shared/ui/AppNav';
 import { Button } from '../../../shared/ui/Button';
 import { messageFromError } from '../../queue/lib/errors';
-import { formatDateLabel, formatTime } from '../../queue/lib/time';
+import { formatChartDate, formatDateLabel, formatTime } from '../../queue/lib/time';
 import { fetchDashboard, fetchHistory } from '../api/dashboardApi';
-import { useQueueSnapshot } from '../../queue/hooks/useQueueSnapshot';
 import { MonthPicker } from '../components/MonthPicker';
 
 const MONTHS = [
@@ -71,7 +70,6 @@ export function DashboardPage() {
   const [month, setMonth] = useState(initial.month);
   const [page, setPage] = useState(1);
   const options = useMemo(() => monthOptions(), []);
-  useQueueSnapshot();
 
   const dashboard = useQuery({
     queryKey: ['my-dashboard', year, month],
@@ -183,7 +181,7 @@ export function DashboardPage() {
             {dashboard.data.detailAvailable ? (
               <div className="month-chart">
                 {dashboard.data.chart.map((point) => (
-                  <div key={point.date} className="chart-bar" title={`${point.date}: ${point.sessions}`}>
+                  <div key={point.date} className="chart-bar" title={`${formatChartDate(point.date)}: ${point.sessions}`}>
                     <span
                       style={{ height: `${Math.round((point.durationSeconds / maxDuration) * 100)}%` }}
                     />

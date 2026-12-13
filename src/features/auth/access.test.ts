@@ -33,11 +33,11 @@ describe('queue visibility', () => {
 
 describe('navigation labels', () => {
   it('shows driver sections for regular users', () => {
-    expect(navLabels(false)).toEqual(['რიგი', 'სტატისტიკა', 'პროფილი']);
+    expect(navLabels(false)).toEqual(['რიგი', 'კალენდარი', 'სტატისტიკა', 'პროფილი']);
   });
 
   it('adds administration only for administrators', () => {
-    expect(navLabels(true)).toEqual(['რიგი', 'სტატისტიკა', 'პროფილი', 'ადმინისტრირება']);
+    expect(navLabels(true)).toEqual(['რიგი', 'კალენდარი', 'სტატისტიკა', 'პროფილი', 'ადმინისტრირება']);
   });
 });
 

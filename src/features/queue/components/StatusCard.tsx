@@ -6,11 +6,11 @@ import {
   isNextCalendarDay,
   secondsBetween,
 } from '../lib/time';
+import { useNow } from '../hooks/useNow';
 import { CallButton } from './CallButton';
 
 type StatusCardProps = {
   snapshot: QueueSnapshot;
-  nowMs: number;
   fetchedAt: number;
   contacts: Map<string, { hasPhone: boolean; isSelf: boolean }>;
 };
@@ -36,7 +36,8 @@ function stateLabel(snapshot: QueueSnapshot, overdue: boolean): string {
   }
 }
 
-export function StatusCard({ snapshot, nowMs, fetchedAt, contacts }: StatusCardProps) {
+export function StatusCard({ snapshot, fetchedAt, contacts }: StatusCardProps) {
+  const nowMs = useNow();
   const serverNow = new Date(snapshot.serverNow).getTime() + Math.max(0, nowMs - fetchedAt);
   const active = snapshot.active;
   const nextDriver = snapshot.waiting[0];

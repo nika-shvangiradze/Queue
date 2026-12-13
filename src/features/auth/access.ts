@@ -22,8 +22,8 @@ export function canViewQueue(access: Pick<AccountAccess, 'isAdmin' | 'approvalSt
 }
 
 export function navLabels(isAdmin: boolean): string[] {
-  if (isAdmin) return ['რიგი', 'სტატისტიკა', 'პროფილი', 'ადმინისტრირება'];
-  return ['რიგი', 'სტატისტიკა', 'პროფილი'];
+  if (isAdmin) return ['რიგი', 'კალენდარი', 'სტატისტიკა', 'პროფილი', 'ადმინისტრირება'];
+  return ['რიგი', 'კალენდარი', 'სტატისტიკა', 'პროფილი'];
 }
 
 export function statusMessage(status: string): string {

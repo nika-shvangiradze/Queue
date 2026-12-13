@@ -1,27 +1,36 @@
+import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button';
+import { DurationDialog } from './DurationDialog';
 
 type JoinFormProps = {
   pending: boolean;
-  onJoin: () => Promise<void>;
+  onJoin: (estimatedDurationMinutes: number) => Promise<void>;
 };
 
 export function JoinForm({ pending, onJoin }: JoinFormProps) {
+  const [open, setOpen] = useState(false);
+
   return (
     <div className="join-form">
-      <p className="privacy-note">
-        რიგში ჩადგომისას თქვენი სახელი და გვარი საჯაროდ გამოჩნდება. ავტომობილის ნომერი საჯარო რიგში არ ჩანს.
-      </p>
       <Button
         type="button"
         disabled={pending}
         className="primary-action"
-        onClick={() => {
-          void onJoin().catch(() => undefined);
-        }}
+        onClick={() => setOpen(true)}
       >
         <span>{pending ? 'იგზავნება...' : 'რიგში ჩადგომა'}</span>
         <span aria-hidden="true">→</span>
       </Button>
+      {open ? (
+        <DurationDialog
+          pending={pending}
+          onCancel={() => setOpen(false)}
+          onConfirm={async (minutes) => {
+            await onJoin(minutes);
+            setOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

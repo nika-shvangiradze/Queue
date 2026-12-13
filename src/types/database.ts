@@ -23,6 +23,7 @@ export type Database = {
           last_name: string;
           planned_departure_at: string | null;
           queue_rank: number;
+          estimated_duration_minutes: number | null;
           status: string;
           updated_at: string;
         };
@@ -103,6 +104,16 @@ export type Database = {
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
       get_queue_snapshot: { Args: Record<PropertyKey, never>; Returns: Json };
       join_queue: { Args: { p_request_id?: string }; Returns: Json };
+      join_queue_with_estimated_duration: {
+        Args: { p_estimated_duration_minutes: number; p_request_id?: string };
+        Returns: Json;
+      };
+      update_estimated_duration: { Args: { p_estimated_duration_minutes: number; p_request_id?: string }; Returns: Json };
+      admin_update_estimated_duration: {
+        Args: { p_entry_id: string; p_estimated_duration_minutes: number; p_reason: string };
+        Returns: Json;
+      };
+      get_queue_forecast_context: { Args: Record<PropertyKey, never>; Returns: Json };
       leave_queue: { Args: { p_request_id?: string }; Returns: Json };
       request_account_deletion: {
         Args: Record<PropertyKey, never>;
@@ -124,6 +135,17 @@ export type Database = {
         Args: { p_vehicle_plate: string };
         Returns: Json;
       };
+      get_reservation_calendar: { Args: { p_day?: string | null }; Returns: Json };
+      get_my_reservation: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_reservation_eligibility: { Args: Record<PropertyKey, never>; Returns: Json };
+      create_reservation: { Args: { p_start_at: string; p_end_at: string; p_request_id?: string }; Returns: Json };
+      cancel_reservation: { Args: { p_reservation_id?: string; p_request_id?: string }; Returns: Json };
+      claim_reservation: { Args: { p_reservation_id?: string; p_request_id?: string }; Returns: Json };
+      get_next_reservation: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_allowed_charging_end_time: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_reservations: { Args: { p_day?: string | null; p_search?: string | null; p_status?: string | null }; Returns: Json };
+      admin_cancel_reservation: { Args: { p_reservation_id: string; p_reason: string }; Returns: Json };
+      reconcile_reservations: { Args: Record<PropertyKey, never>; Returns: Json };
       validate_registration_input: {
         Args: {
           p_email: string;

@@ -7,6 +7,7 @@ export type WaitingDriver = {
   firstName: string;
   lastName: string;
   joinedAt: string;
+  estimatedDurationMinutes: number | null;
 };
 
 export type ActiveSession = {
@@ -24,6 +25,7 @@ export type MyQueueState = {
   firstName: string;
   lastName: string;
   position: number | null;
+  estimatedDurationMinutes: number | null;
 };
 
 export type QueueSnapshot = {
@@ -41,6 +43,7 @@ export type AdminWaitingEntry = {
   joinedAt: string;
   status: string;
   isSelf: boolean;
+  estimatedDurationMinutes: number | null;
 };
 
 export type AdminActiveSession = {
@@ -112,7 +115,11 @@ function parseWaiting(value: unknown): WaitingDriver | null {
   if (!id || position === null || !displayName || !firstName || !lastName || !joinedAt) {
     return null;
   }
-  return { id, position, displayName, firstName, lastName, joinedAt };
+  const estimatedDurationMinutes =
+    value.estimatedDurationMinutes === null || value.estimatedDurationMinutes === undefined
+      ? null
+      : asNumber(value.estimatedDurationMinutes);
+  return { id, position, displayName, firstName, lastName, joinedAt, estimatedDurationMinutes };
 }
 
 function parseActive(value: unknown): ActiveSession | null {
@@ -139,7 +146,11 @@ function parseMe(value: unknown): MyQueueState | null {
   const lastName = asString(value.lastName);
   const position = value.position === null ? null : asNumber(value.position);
   if (!id || !status || !firstName || !lastName) return null;
-  return { id, status, firstName, lastName, position };
+  const estimatedDurationMinutes =
+    value.estimatedDurationMinutes === null || value.estimatedDurationMinutes === undefined
+      ? null
+      : asNumber(value.estimatedDurationMinutes);
+  return { id, status, firstName, lastName, position, estimatedDurationMinutes };
 }
 
 export function parseQueueSnapshot(value: unknown): QueueSnapshot {
@@ -187,7 +198,19 @@ function parseAdminWaiting(value: unknown): AdminWaitingEntry | null {
   const joinedAt = asString(value.joinedAt);
   const status = asString(value.status);
   if (!id || position === null || !displayName || !joinedAt || !status) return null;
-  return { id, position, displayName, joinedAt, status, isSelf: value.isSelf === true };
+  const estimatedDurationMinutes =
+    value.estimatedDurationMinutes === null || value.estimatedDurationMinutes === undefined
+      ? null
+      : asNumber(value.estimatedDurationMinutes);
+  return {
+    id,
+    position,
+    displayName,
+    joinedAt,
+    status,
+    isSelf: value.isSelf === true,
+    estimatedDurationMinutes,
+  };
 }
 
 function parseAdminActive(value: unknown): AdminActiveSession | null {

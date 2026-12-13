@@ -8,6 +8,7 @@ import { ProtectedRoute, RoleHome } from '../features/auth/ProtectedRoute';
 import { LoginPage } from '../features/auth/pages/LoginPage';
 import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { DashboardPage } from '../features/dashboard/pages/DashboardPage';
+import { CalendarPage } from '../features/reservations/pages/CalendarPage';
 import { ProfilePage } from '../features/profile/pages/ProfilePage';
 import { AccountStatusPage } from '../features/auth/pages/AccountStatusPage';
 
@@ -15,7 +16,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
-      refetchOnWindowFocus: true,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: true,
     },
   },
 });
@@ -51,6 +53,14 @@ export function App() {
               element={
                 <ProtectedRoute allowUnapproved>
                   <AccountStatusPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/calendar"
+              element={
+                <ProtectedRoute requireApproved>
+                  <CalendarPage />
                 </ProtectedRoute>
               }
             />

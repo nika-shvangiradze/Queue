@@ -1,0 +1,43 @@
+{
+  "captured_at_utc": "2026-12-13T17:44:11Z",
+  "project_ref": "sbipqdzvmxenenmzsozh",
+  "project_url": "https://sbipqdzvmxenenmzsozh.supabase.co",
+  "backup_note": "Logical pg_dump was attempted via Supabase CLI but failed (IPv6/network; pg_dump not installed). This file is a non-sensitive integrity baseline for post-migration verification, not a full database restore artifact. Operator should retain Supabase dashboard backups per plan tier.",
+  "counts": {
+    "auth.users": 30,
+    "auth.identities": 16,
+    "private.admin_users": 2,
+    "private.driver_profiles": 29,
+    "private.queue_entries": 39,
+    "private.charging_monthly_stats": 7,
+    "private.admin_audit_log": 21
+  },
+  "approval_status": {
+    "approved": 16,
+    "pending": 13
+  },
+  "queue_status": {
+    "charging": 1,
+    "waiting": 6,
+    "completed": 7,
+    "left": 23,
+    "removed": 2
+  },
+  "admin_user_ids": [
+    "7f7ae6c3-715b-489a-97a4-50f6a1b98d13",
+    "a39d623a-0282-45d1-a5dd-0141ca5cdce6"
+  ],
+  "active_queue_ids": [
+    {"id": "666348f3-15d9-4ef6-b6bb-935f96b3489b", "status": "charging", "join_seq": 34, "queue_rank": 1},
+    {"id": "a58baad2-0ee3-4cd2-b6c1-23f6932f505b", "status": "waiting", "join_seq": 35, "queue_rank": 2},
+    {"id": "0d69476c-60d1-4edd-a736-7f078fb7f48e", "status": "waiting", "join_seq": 42, "queue_rank": 3},
+    {"id": "95b10218-39bc-4bbf-870a-6c73a6f76349", "status": "waiting", "join_seq": 44, "queue_rank": 4},
+    {"id": "46b62af6-1390-44f4-9a81-4875a7081c0f", "status": "waiting", "join_seq": 45, "queue_rank": 5},
+    {"id": "e6e2a1be-2e23-45fd-aa25-83b188c476b5", "status": "waiting", "join_seq": 46, "queue_rank": 6},
+    {"id": "f5f70c27-1e82-4612-97d6-9a17cf64444e", "status": "waiting", "join_seq": 48, "queue_rank": 7}
+  ],
+  "fingerprints": {
+    "queue_entries": "ebae8dc75fc7c968410744777e427af2",
+    "admin_users": "038b6b9a73fc3896c9efe1a1cc6ff80e"
+  }
+}

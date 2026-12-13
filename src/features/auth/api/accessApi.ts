@@ -20,8 +20,16 @@ export function parseAccess(value: unknown): AccountAccess {
   };
 }
 
+let accessInflight: Promise<AccountAccess> | null = null;
+
 export async function fetchMyAccess(): Promise<AccountAccess> {
-  const { data, error } = await supabase.rpc('get_my_access');
-  if (error) throw error;
-  return parseAccess(data);
+  if (accessInflight) return accessInflight;
+  accessInflight = (async () => {
+    const { data, error } = await supabase.rpc('get_my_access');
+    if (error) throw error;
+    return parseAccess(data);
+  })().finally(() => {
+    accessInflight = null;
+  });
+  return accessInflight;
 }

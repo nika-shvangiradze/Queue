@@ -24,7 +24,7 @@ test('unauthenticated visitors see the sign-in page and no queue data', async ({
 });
 
 test('direct protected URLs redirect unauthenticated visitors to sign-in', async ({ page }) => {
-  for (const path of ['/queue', '/dashboard', '/profile', '/admin', '/account-status', '/legacy-session']) {
+  for (const path of ['/queue', '/calendar', '/dashboard', '/profile', '/admin', '/account-status', '/legacy-session']) {
     await page.goto(path);
     if (path === '/legacy-session') {
       await expect(page).toHaveURL(/\/login/);

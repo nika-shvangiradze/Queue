@@ -4,7 +4,27 @@ import type { Database } from '../../types/database';
 const url = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-export const isSupabaseConfigured = Boolean(url && publishableKey);
+function isLocalSupabaseUrl(value: string | undefined): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+  } catch {
+    return false;
+  }
+}
+
+const localBackendRequired = import.meta.env.DEV || import.meta.env.VITE_LOCAL_BACKEND_ONLY === '1';
+const localBrowserHost =
+  typeof window !== 'undefined' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost');
+
+if ((localBackendRequired || localBrowserHost) && url && !isLocalSupabaseUrl(url)) {
+  throw new Error('LOCAL_BACKEND_REQUIRED');
+}
+
+export const isSupabaseConfigured =
+  Boolean(url && publishableKey) &&
+  (!(localBackendRequired || localBrowserHost) || isLocalSupabaseUrl(url));
 
 export const REMEMBER_KEY = 'charging-queue-remember';
 export const DRIVER_STORAGE_KEY = 'charging-queue-driver';

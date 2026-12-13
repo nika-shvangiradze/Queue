@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'node:fs';
 
 const env = Object.fromEntries(
-  readFileSync('.env.local', 'utf8')
+  readFileSync('.env.development.local', 'utf8')
     .split(/\r?\n/)
     .filter((line) => line.includes('='))
     .map((line) => {
@@ -13,6 +13,10 @@ const env = Object.fromEntries(
 
 const url = env.VITE_SUPABASE_URL;
 const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(url ?? '')) {
+  console.error('verify-auth refuses to run against a non-local database.');
+  process.exit(1);
+}
 
 function client() {
   return createClient(url, key, {
