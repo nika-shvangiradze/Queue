@@ -7,13 +7,15 @@ import { AppNav } from '../../../shared/ui/AppNav';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { messageFromError } from '../../queue/lib/errors';
-import { formatDateLabel, formatDuration, formatTime } from '../../queue/lib/time';
+import { formatDateLabel, formatDeparture, formatDuration, formatTime, tbilisiDateKey } from '../../queue/lib/time';
 import { useAuth } from '../../auth/useAuth';
 import {
+  adminDeleteUser,
   adminPurgeHistory,
   adminRemoveWaiting,
   adminReorderWaiting,
   adminUpdateEstimatedDuration,
+  adminUpdatePlannedDeparture,
   adminSetAccountStatus,
   adminTerminateCharging,
   fetchAdminDashboard,
@@ -26,6 +28,8 @@ import { contactFlagMap, useQueueContacts } from '../../queue/hooks/useQueueCont
 import { fetchProfile } from '../../dashboard/api/dashboardApi';
 import { Link } from 'react-router-dom';
 import { AdminReservations } from '../../reservations/components/AdminReservations';
+import { reservationQueryKey } from '../../reservations/hooks/useReservationSync';
+import { tbilisiLocalToIso } from '../../reservations/lib/time';
 
 const actionLabels: Record<string, string> = {
   remove_waiting: 'რიგიდან ამოღება',
@@ -37,6 +41,8 @@ const actionLabels: Record<string, string> = {
   reactivate_user: 'ანგარიშის აღდგენა',
   suspend_remove_waiting: 'შეჩერებისას რიგიდან ამოღება',
   reorder_queue: 'რიგის პოზიციის შეცვლა',
+  delete_user: 'ანგარიშის წაშლა',
+  update_planned_departure: 'გაყვანის დროის შეცვლა',
 };
 
 const statusLabels: Record<string, string> = {
@@ -57,8 +63,11 @@ type Section = 'overview' | 'users' | 'queue' | 'reservations';
 
 type PendingAction = {
   title: string;
+  description?: string;
+  departure?: string;
+  destructive?: boolean;
   requireReason: boolean;
-  run: (reason: string) => Promise<void>;
+  run: (reason: string, departure: string) => Promise<void>;
 };
 
 function formatHours(totalSeconds: number): string {
@@ -120,6 +129,7 @@ export function AdminPage() {
     await queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     await queryClient.invalidateQueries({ queryKey: ['queue-snapshot'] });
     await queryClient.invalidateQueries({ queryKey: ['queue-contact-flags'] });
+    await queryClient.invalidateQueries({ queryKey: reservationQueryKey });
     await refreshAccess();
   };
 
@@ -174,6 +184,10 @@ export function AdminPage() {
 
   async function runConfirm() {
     if (!confirm) return;
+    if (confirm.departure === '') {
+      setActionError('მიუთითეთ გაყვანის თარიღი და დრო.');
+      return;
+    }
     if (confirm.requireReason && reason.trim().length < 3) {
       setActionError('მიუთითეთ მოქმედების მიზეზი, მინიმუმ 3 სიმბოლო.');
       return;
@@ -182,12 +196,15 @@ export function AdminPage() {
     setActionError(null);
     setActionSuccess(null);
     try {
-      await confirm.run(reason.trim());
+      await confirm.run(reason.trim(), confirm.departure ?? '');
       setConfirm(null);
       setReason('');
       await refresh();
     } catch (error) {
       setActionError(messageFromError(error));
+      if ((error as { message?: string })?.message === 'QUEUE_STALE') {
+        await queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      }
     } finally {
       setBusy(false);
     }
@@ -223,6 +240,7 @@ export function AdminPage() {
   }
 
   const overview = dashboard.data?.overview;
+  const active = dashboard.data?.active;
 
   return (
     <main className="app-shell admin-shell with-nav">
@@ -424,6 +442,28 @@ export function AdminPage() {
                   <Button variant="secondary" onClick={() => void showHistory(user.userId)}>
                     დატენვის ისტორია
                   </Button>
+                  {!user.isAdmin && !user.isSelf ? (
+                    <Button
+                      variant="danger"
+                      onClick={() => {
+                        setActionError(null);
+                        setActionSuccess(null);
+                        setConfirm({
+                          title: 'წავშალოთ მომხმარებელი?',
+                          description: `${user.email}. ანგარიშთან ერთად სამუდამოდ წაიშლება დატენვის ისტორია და ჯავშნები.`,
+                          destructive: true,
+                          requireReason: true,
+                          run: async (why) => {
+                            await adminDeleteUser(user.userId, why);
+                            setHistoryFor((current) => (current === user.userId ? null : current));
+                            setActionSuccess('მომხმარებლის ანგარიში წაიშალა.');
+                          },
+                        });
+                      }}
+                    >
+                      მომხმარებლის წაშლა
+                    </Button>
+                  ) : null}
                 </div>
                 {historyFor === user.userId ? (
                   <div className="history-section">
@@ -472,36 +512,64 @@ export function AdminPage() {
           </div>
 
           <h3>აქტიური დატენვა</h3>
-          {dashboard.data.active ? (
+          {active ? (
             <div className="admin-row">
               <div>
                 <strong className="driver-name-line">
-                  <span>{dashboard.data.active.displayName}</span>
+                  <span>{active.displayName}</span>
                   <CallButton
-                    entryId={dashboard.data.active.id}
-                    driverName={dashboard.data.active.displayName}
-                    hasPhone={contactMap.get(dashboard.data.active.id)?.hasPhone === true}
-                    hidden={dashboard.data.active.isSelf}
+                    entryId={active.id}
+                    driverName={active.displayName}
+                    hasPhone={contactMap.get(active.id)?.hasPhone === true}
+                    hidden={active.isSelf}
                   />
                 </strong>
                 <p>
-                  დაწყება {formatTime(dashboard.data.active.chargingStartedAt)}, გაყვანა{' '}
-                  {formatTime(dashboard.data.active.plannedDepartureAt)}
+                  დაწყება {formatTime(active.chargingStartedAt)}, გაყვანა{' '}
+                  {formatDeparture(active.plannedDepartureAt, active.chargingStartedAt)}
                 </p>
               </div>
-              <Button
-                variant="danger"
-                disabled={terminate.isPending}
-                onClick={() =>
-                  setConfirm({
-                    title: 'გავათავისუფლოთ მიტოვებული დატენვა?',
-                    requireReason: true,
-                    run: (why) => terminate.mutateAsync({ id: dashboard.data!.active!.id, why }).then(() => undefined),
-                  })
-                }
-              >
-                დატენვის გათავისუფლება
-              </Button>
+              <div className="admin-actions">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setActionError(null);
+                    setActionSuccess(null);
+                    setConfirm({
+                      title: 'შევცვალოთ გაყვანის დრო?',
+                      description: active.displayName,
+                      departure: `${tbilisiDateKey(active.plannedDepartureAt)}T${formatTime(active.plannedDepartureAt)}`,
+                      requireReason: true,
+                      run: async (why, departure) => {
+                        const [date, time] = departure.split('T');
+                        if (!date || !time) throw new Error('INVALID_DEPARTURE');
+                        await adminUpdatePlannedDeparture(
+                          active.id,
+                          active.plannedDepartureAt,
+                          tbilisiLocalToIso(date, time),
+                          why,
+                        );
+                        setActionSuccess('გაყვანის დრო შეიცვალა.');
+                      },
+                    });
+                  }}
+                >
+                  გაყვანის დროის შეცვლა
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={terminate.isPending}
+                  onClick={() =>
+                    setConfirm({
+                      title: 'გავათავისუფლოთ მიტოვებული დატენვა?',
+                      requireReason: true,
+                      run: (why) => terminate.mutateAsync({ id: active.id, why }).then(() => undefined),
+                    })
+                  }
+                >
+                  დატენვის გათავისუფლება
+                </Button>
+              </div>
             </div>
           ) : (
             <p className="empty-state">აქტიური დატენვა არ არის.</p>
@@ -699,7 +767,7 @@ export function AdminPage() {
         </p>
       ) : null}
 
-      {actionError ? (
+      {actionError && !confirm ? (
         <p className="form-error" role="alert">
           {actionError}
         </p>
@@ -709,27 +777,45 @@ export function AdminPage() {
         <div className="dialog-backdrop">
           <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title">
             <h2 id="admin-confirm-title">{confirm.title}</h2>
+            {confirm.description ? <p>{confirm.description}</p> : null}
+            {confirm.departure !== undefined ? (
+              <TextField
+                id="admin-planned-departure"
+                type="datetime-local"
+                label="გაყვანის თარიღი და დრო (თბილისის დროით)"
+                value={confirm.departure}
+                onChange={(event) => setConfirm({ ...confirm, departure: event.target.value })}
+                disabled={busy}
+                required
+              />
+            ) : null}
             {confirm.requireReason ? (
               <TextField
                 id="admin-reason"
                 label="მიზეზი"
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
+                disabled={busy}
                 required
               />
+            ) : null}
+            {actionError ? (
+              <p className="form-error" role="alert">{actionError}</p>
             ) : null}
             <div className="dialog-actions">
               <Button
                 variant="secondary"
+                disabled={busy}
                 onClick={() => {
                   setConfirm(null);
                   setReason('');
+                  setActionError(null);
                 }}
               >
                 გაუქმება
               </Button>
-              <Button disabled={busy} onClick={() => void runConfirm()}>
-                დადასტურება
+              <Button variant={confirm.destructive ? 'danger' : 'primary'} disabled={busy} onClick={() => void runConfirm()}>
+                {confirm.destructive ? 'სამუდამოდ წაშლა' : 'დადასტურება'}
               </Button>
             </div>
           </div>

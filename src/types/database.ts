@@ -61,6 +61,7 @@ export type Database = {
     };
     Functions: {
       admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_delete_user: { Args: { p_user_id: string; p_reason: string }; Returns: undefined };
       admin_purge_history: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_register_local: { Args: { p_user_id: string }; Returns: undefined };
       admin_list_users: { Args: { p_search?: string; p_status?: string }; Returns: Json };
@@ -83,6 +84,15 @@ export type Database = {
         Returns: Json;
       };
       admin_terminate_charging: { Args: { p_entry_id: string; p_reason: string }; Returns: Json };
+      admin_update_planned_departure: {
+        Args: {
+          p_entry_id: string;
+          p_expected_departure: string;
+          p_planned_departure: string;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
       admin_user_history: { Args: { p_user_id: string }; Returns: Json };
       finish_charging: { Args: { p_request_id?: string }; Returns: Json };
       get_my_charging_history: {

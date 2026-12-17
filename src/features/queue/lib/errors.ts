@@ -6,6 +6,7 @@ const messages: Record<string, string> = {
   INVALID_MONTH: 'აირჩიეთ სწორი თვე.',
   PLATE_TAKEN: 'ეს ავტომობილის ნომერი უკვე რეგისტრირებულია.',
   PLATE_CHANGE_BLOCKED: 'ნომრის შეცვლა შეუძლებელია, სანამ რიგში დგახართ ან იტენებით.',
+  ADMIN_ACCOUNT_DELETE_BLOCKED: 'ანგარიშის წაშლამდე ამოიღეთ მომხმარებელი რიგიდან ან გაათავისუფლეთ დამტენი.',
   ACCOUNT_DELETE_BLOCKED: 'ანგარიშის წაშლამდე დატოვეთ რიგი ან დაასრულეთ დატენვა.',
   ACCOUNT_DELETION_PENDING: 'ანგარიშის წაშლა უკვე მოთხოვნილია.',
   REGISTERED_ACCOUNT_REQUIRED: 'ამ მოქმედებისთვის შედით ანგარიშით.',

@@ -37,6 +37,29 @@ function asNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+export async function adminDeleteUser(userId: string, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_delete_user', {
+    p_user_id: userId,
+    p_reason: reason,
+  });
+  if (error) throw error;
+}
+
+export async function adminUpdatePlannedDeparture(
+  entryId: string,
+  expectedDeparture: string,
+  plannedDeparture: string,
+  reason: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_update_planned_departure', {
+    p_entry_id: entryId,
+    p_expected_departure: expectedDeparture,
+    p_planned_departure: plannedDeparture,
+    p_reason: reason,
+  });
+  if (error) throw error;
+}
+
 export async function adminUpdateEstimatedDuration(entryId: string, minutes: number, reason: string): Promise<void> {
   const { error } = await supabase.rpc('admin_update_estimated_duration', {
     p_entry_id: entryId,
